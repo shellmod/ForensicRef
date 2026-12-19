@@ -69,6 +69,7 @@
             <span class="hero-badge"><strong id="hero-linux">0</strong> Linux</span>
             <span class="hero-badge"><strong id="hero-macos">0</strong> macOS</span>
             <span class="hero-badge"><strong id="hero-mitre">0</strong> MITRE techniques</span>
+            <span class="hero-badge"><strong id="hero-playbooks">0</strong> playbooks</span>
           </div>
           <div class="hero-actions">
             <button class="btn-primary" onclick="document.getElementById('nav-search-btn').click()">
@@ -113,6 +114,7 @@
       document.getElementById("hero-linux").textContent = linuxCount;
       document.getElementById("hero-macos").textContent = macCount;
       document.getElementById("hero-mitre").textContent = allMitre.size;
+      document.getElementById("hero-playbooks").textContent = PLAYBOOKS.length;
     });
 
     function resetView() {

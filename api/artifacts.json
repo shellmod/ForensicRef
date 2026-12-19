@@ -1,9 +1,10 @@
 {
   "info": {
     "name": "ForensicRef",
-    "version": "2.0",
-    "description": "Windows, Linux & macOS forensic artifacts reference",
+    "version": "3.0",
+    "description": "Windows, Linux & macOS forensic artifacts reference with playbooks",
     "artifact_count": 55,
+    "playbook_count": 7,
     "categories": [
       "Execution",
       "File System",
@@ -15,7 +16,7 @@
       "Linux",
       "macOS"
     ],
-    "generated": "2026-12-19T16:45:18.594Z"
+    "generated": "2026-12-19T16:55:28.036Z"
   },
   "categories": [
     {
@@ -2272,6 +2273,591 @@
         "Were TCC permissions programmatically injected?"
       ],
       "notes": "Malware often needs TCC permissions for keylogging (Accessibility) or screen capture (Screen Recording). TCC database manipulation has been used to bypass macOS security. Check for recently granted permissions to unsigned applications."
+    }
+  ],
+  "playbooks": [
+    {
+      "id": "ransomware",
+      "name": "Ransomware Investigation",
+      "icon": "🔒",
+      "description": "Investigate a ransomware incident: identify initial access, lateral movement, encryption timeline, and data exfiltration.",
+      "steps": [
+        {
+          "title": "Determine initial access vector",
+          "artifacts": [
+            "security-events",
+            "powershell-events",
+            "prefetch",
+            "browser-history"
+          ],
+          "description": "Check for phishing (email logs, browser downloads), exploit activity, or RDP brute force."
+        },
+        {
+          "title": "Identify malware execution",
+          "artifacts": [
+            "prefetch",
+            "amcache",
+            "shimcache",
+            "userassist",
+            "bam-dam"
+          ],
+          "description": "Find evidence of ransomware binary execution, dropper scripts, and encoded PowerShell."
+        },
+        {
+          "title": "Check persistence mechanisms",
+          "artifacts": [
+            "run-keys",
+            "scheduled-tasks",
+            "services",
+            "wmi-subscriptions",
+            "bits-jobs"
+          ],
+          "description": "Ransomware often installs persistence to survive reboots during encryption."
+        },
+        {
+          "title": "Analyze lateral movement",
+          "artifacts": [
+            "security-events",
+            "rdp-events",
+            "network-profiles"
+          ],
+          "description": "Look for Event ID 4624 type 3/10, RDP connections, PsExec/SMB activity."
+        },
+        {
+          "title": "Determine encryption timeline",
+          "artifacts": [
+            "usn-journal",
+            "mft",
+            "logfile"
+          ],
+          "description": "File system artifacts show mass file modifications during encryption."
+        },
+        {
+          "title": "Check for data exfiltration",
+          "artifacts": [
+            "firewall-logs",
+            "dns-cache",
+            "browser-history",
+            "srum"
+          ],
+          "description": "Many ransomware groups exfiltrate data before encryption (double extortion)."
+        },
+        {
+          "title": "Assess anti-forensic activity",
+          "artifacts": [
+            "security-events",
+            "system-events",
+            "prefetch"
+          ],
+          "description": "Check for shadow copy deletion (vssadmin), log clearing, Prefetch wiping."
+        },
+        {
+          "title": "Check recovery options",
+          "artifacts": [
+            "boot-config"
+          ],
+          "description": "Verify if recovery was disabled (bcdedit), check for remaining shadow copies."
+        }
+      ],
+      "mitre": [
+        "T1486",
+        "T1490",
+        "T1059",
+        "T1021",
+        "T1048"
+      ]
+    },
+    {
+      "id": "lateral-movement",
+      "name": "Lateral Movement Analysis",
+      "icon": "↔️",
+      "description": "Track attacker movement between systems using authentication logs, remote execution artifacts, and network connections.",
+      "steps": [
+        {
+          "title": "Analyze authentication events",
+          "artifacts": [
+            "security-events",
+            "auth-log"
+          ],
+          "description": "Event ID 4624/4625 (Windows), auth.log/secure (Linux). Focus on Type 3 (network), Type 10 (RDP)."
+        },
+        {
+          "title": "Check remote desktop activity",
+          "artifacts": [
+            "rdp-events",
+            "bam-dam"
+          ],
+          "description": "RDP connection logs, bitmap cache, BAM entries for mstsc.exe."
+        },
+        {
+          "title": "Identify remote execution tools",
+          "artifacts": [
+            "prefetch",
+            "amcache",
+            "shimcache",
+            "security-events"
+          ],
+          "description": "Look for PsExec, WMIC, WinRM, PowerShell remoting artifacts."
+        },
+        {
+          "title": "Review network connections",
+          "artifacts": [
+            "firewall-logs",
+            "network-profiles",
+            "dns-cache"
+          ],
+          "description": "Identify connections between internal systems, unusual ports."
+        },
+        {
+          "title": "Check credential access",
+          "artifacts": [
+            "security-events",
+            "sam-hive",
+            "ntuser-dat"
+          ],
+          "description": "Event ID 4648 (explicit creds), 4672 (special privileges), SAM database access."
+        },
+        {
+          "title": "Analyze SSH activity (Linux)",
+          "artifacts": [
+            "auth-log",
+            "bash-history",
+            "linux-persistence"
+          ],
+          "description": "SSH key usage, authorized_keys modifications, ssh/scp commands in history."
+        },
+        {
+          "title": "Check scheduled tasks and services",
+          "artifacts": [
+            "scheduled-tasks",
+            "services",
+            "task-scheduler-events"
+          ],
+          "description": "Remote task creation and service installation are common lateral movement methods."
+        }
+      ],
+      "mitre": [
+        "T1021",
+        "T1021.001",
+        "T1021.004",
+        "T1047",
+        "T1059.001",
+        "T1570"
+      ]
+    },
+    {
+      "id": "data-exfiltration",
+      "name": "Data Exfiltration Investigation",
+      "icon": "📤",
+      "description": "Investigate potential data theft: identify what data was accessed, how it was staged, and exfiltration channels used.",
+      "steps": [
+        {
+          "title": "Identify accessed files",
+          "artifacts": [
+            "shellbags",
+            "jump-lists",
+            "lnk-files",
+            "ntuser-dat",
+            "usn-journal"
+          ],
+          "description": "Shellbags, Jump Lists, and LNK files show which folders and files were accessed."
+        },
+        {
+          "title": "Check USB device history",
+          "artifacts": [
+            "usb-devices"
+          ],
+          "description": "Review USB storage device connections: timestamps, device IDs, volume serials."
+        },
+        {
+          "title": "Analyze archive creation",
+          "artifacts": [
+            "prefetch",
+            "usn-journal",
+            "mft"
+          ],
+          "description": "Look for 7z.exe, rar.exe, zip activity. Check USN Journal for .zip/.rar creation."
+        },
+        {
+          "title": "Review network transfers",
+          "artifacts": [
+            "firewall-logs",
+            "srum",
+            "dns-cache"
+          ],
+          "description": "SRUM tracks bytes sent/received per application. Check for large outbound transfers."
+        },
+        {
+          "title": "Check cloud upload activity",
+          "artifacts": [
+            "browser-history",
+            "prefetch",
+            "dns-cache"
+          ],
+          "description": "Look for cloud storage access (Drive, Dropbox, Mega), file sharing sites."
+        },
+        {
+          "title": "Analyze DNS for covert channels",
+          "artifacts": [
+            "dns-cache",
+            "sysmon-events"
+          ],
+          "description": "DNS tunneling uses high-volume TXT queries or long subdomain labels."
+        },
+        {
+          "title": "Check email exfiltration",
+          "artifacts": [
+            "browser-history",
+            "windows-search",
+            "prefetch"
+          ],
+          "description": "Webmail access, Outlook activity, Windows Search index for email content."
+        }
+      ],
+      "mitre": [
+        "T1041",
+        "T1048",
+        "T1052",
+        "T1567",
+        "T1071"
+      ]
+    },
+    {
+      "id": "credential-theft",
+      "name": "Credential Theft Investigation",
+      "icon": "🔑",
+      "description": "Investigate credential harvesting: identify tools used, credentials accessed, and accounts compromised.",
+      "steps": [
+        {
+          "title": "Check for credential dumping tools",
+          "artifacts": [
+            "prefetch",
+            "amcache",
+            "shimcache",
+            "sysmon-events"
+          ],
+          "description": "Look for mimikatz, procdump, comsvcs.dll, sekurlsa. Check Prefetch and Amcache."
+        },
+        {
+          "title": "Analyze LSASS access",
+          "artifacts": [
+            "sysmon-events",
+            "security-events"
+          ],
+          "description": "Sysmon Event ID 10 (ProcessAccess) targeting lsass.exe. Security Event 4656."
+        },
+        {
+          "title": "Check SAM/SYSTEM access",
+          "artifacts": [
+            "sam-hive",
+            "system-hive",
+            "security-events"
+          ],
+          "description": "Direct SAM hive access, reg save commands, shadow copy extraction."
+        },
+        {
+          "title": "Review NTDS.dit access",
+          "artifacts": [
+            "security-events",
+            "system-events",
+            "usn-journal"
+          ],
+          "description": "DCSync (Event 4662), ntdsutil, shadow copy of NTDS.dit."
+        },
+        {
+          "title": "Analyze Kerberos activity",
+          "artifacts": [
+            "security-events"
+          ],
+          "description": "Event 4769 (TGS requests) for Kerberoasting, 4768 for AS-REP roasting."
+        },
+        {
+          "title": "Check cached credentials",
+          "artifacts": [
+            "ntuser-dat",
+            "security-events"
+          ],
+          "description": "Windows Credential Manager, cached domain logons, vault entries."
+        },
+        {
+          "title": "Review SSH keys (Linux/macOS)",
+          "artifacts": [
+            "linux-persistence",
+            "bash-history"
+          ],
+          "description": "Unauthorized keys in authorized_keys, ssh-keygen in history, .ssh directory changes."
+        }
+      ],
+      "mitre": [
+        "T1003",
+        "T1003.001",
+        "T1003.002",
+        "T1003.003",
+        "T1558",
+        "T1552"
+      ]
+    },
+    {
+      "id": "persistence-hunt",
+      "name": "Persistence Hunting",
+      "icon": "🛡️",
+      "description": "Systematically hunt for persistence mechanisms across all common locations on Windows, Linux, and macOS.",
+      "steps": [
+        {
+          "title": "Check registry autostart locations",
+          "artifacts": [
+            "run-keys",
+            "ntuser-dat",
+            "software-hive"
+          ],
+          "description": "Run/RunOnce keys, Winlogon, Explorer Shell extensions, AppInit_DLLs."
+        },
+        {
+          "title": "Review scheduled tasks",
+          "artifacts": [
+            "scheduled-tasks",
+            "task-scheduler-events"
+          ],
+          "description": "Look for tasks with suspicious actions, encoded commands, or unusual schedules."
+        },
+        {
+          "title": "Analyze services",
+          "artifacts": [
+            "services",
+            "system-hive",
+            "system-events"
+          ],
+          "description": "New service installations, modified service binaries, service failures."
+        },
+        {
+          "title": "Check WMI persistence",
+          "artifacts": [
+            "wmi-subscriptions",
+            "wmi-repository",
+            "sysmon-events"
+          ],
+          "description": "Event subscriptions with CommandLineEventConsumer or ActiveScriptEventConsumer."
+        },
+        {
+          "title": "Review COM hijacking",
+          "artifacts": [
+            "com-hijacking",
+            "ntuser-dat"
+          ],
+          "description": "HKCU CLSID entries shadowing HKLM, InprocServer32 pointing to unusual paths."
+        },
+        {
+          "title": "Check BITS jobs and IFEO",
+          "artifacts": [
+            "bits-jobs",
+            "ifeo"
+          ],
+          "description": "BITS SetNotifyCmdLine persistence, IFEO Debugger hijacking."
+        },
+        {
+          "title": "Analyze startup folders",
+          "artifacts": [
+            "startup-folders",
+            "lnk-files"
+          ],
+          "description": "Files in per-user and all-users Startup folders."
+        },
+        {
+          "title": "Check Linux persistence",
+          "artifacts": [
+            "crontab",
+            "linux-persistence",
+            "syslog"
+          ],
+          "description": "Cron jobs, systemd services, shell profiles, authorized_keys, ld.so.preload."
+        },
+        {
+          "title": "Check macOS persistence",
+          "artifacts": [
+            "macos-plist",
+            "macos-tcc"
+          ],
+          "description": "LaunchAgents, LaunchDaemons, Login Items, TCC permissions."
+        }
+      ],
+      "mitre": [
+        "T1547",
+        "T1053",
+        "T1543",
+        "T1546",
+        "T1197",
+        "T1574"
+      ]
+    },
+    {
+      "id": "malware-execution",
+      "name": "Malware Execution Analysis",
+      "icon": "⚙️",
+      "description": "Trace malware execution from delivery to payload: identify the binary, its behavior, and impact.",
+      "steps": [
+        {
+          "title": "Identify the delivery method",
+          "artifacts": [
+            "zone-identifier",
+            "macos-quarantine",
+            "browser-history",
+            "security-events"
+          ],
+          "description": "Zone.Identifier shows download URL. Check email, browser downloads, USB."
+        },
+        {
+          "title": "Confirm execution",
+          "artifacts": [
+            "prefetch",
+            "amcache",
+            "shimcache",
+            "userassist",
+            "bam-dam"
+          ],
+          "description": "Multiple execution artifacts provide corroboration and timeline."
+        },
+        {
+          "title": "Analyze process behavior",
+          "artifacts": [
+            "sysmon-events",
+            "powershell-events",
+            "security-events"
+          ],
+          "description": "Sysmon Event 1 (create), 3 (network), 7 (image load), 11 (file create)."
+        },
+        {
+          "title": "Check file system impact",
+          "artifacts": [
+            "usn-journal",
+            "mft",
+            "logfile",
+            "thumbcache"
+          ],
+          "description": "Files created, modified, or deleted by the malware."
+        },
+        {
+          "title": "Review network activity",
+          "artifacts": [
+            "firewall-logs",
+            "dns-cache",
+            "srum",
+            "network-profiles"
+          ],
+          "description": "C2 connections, DNS queries, data transfer volumes."
+        },
+        {
+          "title": "Identify persistence installed",
+          "artifacts": [
+            "run-keys",
+            "scheduled-tasks",
+            "services",
+            "wmi-subscriptions",
+            "bits-jobs"
+          ],
+          "description": "What persistence mechanisms did the malware install?"
+        },
+        {
+          "title": "Check for defense evasion",
+          "artifacts": [
+            "sysmon-events",
+            "security-events",
+            "prefetch"
+          ],
+          "description": "Log clearing, timestomping, disabling security tools, process injection."
+        },
+        {
+          "title": "Search for related artifacts",
+          "artifacts": [
+            "windows-search",
+            "recycle-bin",
+            "sccm-logs"
+          ],
+          "description": "Deleted files in Recycle Bin, indexed content, deployment logs."
+        }
+      ],
+      "mitre": [
+        "T1204",
+        "T1059",
+        "T1055",
+        "T1562",
+        "T1070"
+      ]
+    },
+    {
+      "id": "account-compromise",
+      "name": "Account Compromise Investigation",
+      "icon": "👤",
+      "description": "Investigate compromised user accounts: determine scope, timeline, and actions taken with stolen credentials.",
+      "steps": [
+        {
+          "title": "Analyze login activity",
+          "artifacts": [
+            "security-events",
+            "auth-log",
+            "rdp-events"
+          ],
+          "description": "Event 4624/4625 for login patterns, source IPs, login types. Check for impossible travel."
+        },
+        {
+          "title": "Review failed login attempts",
+          "artifacts": [
+            "security-events",
+            "auth-log"
+          ],
+          "description": "Event 4625 for brute force patterns. Check lockout events (4740)."
+        },
+        {
+          "title": "Check privilege escalation",
+          "artifacts": [
+            "security-events",
+            "sysmon-events"
+          ],
+          "description": "Event 4672 (special privileges), 4648 (explicit credentials), UAC bypass indicators."
+        },
+        {
+          "title": "Identify actions performed",
+          "artifacts": [
+            "powershell-events",
+            "bash-history",
+            "prefetch",
+            "userassist"
+          ],
+          "description": "What commands and programs were run under the compromised account?"
+        },
+        {
+          "title": "Review file access",
+          "artifacts": [
+            "shellbags",
+            "jump-lists",
+            "lnk-files",
+            "ntuser-dat"
+          ],
+          "description": "What files and folders were accessed? Check for data staging."
+        },
+        {
+          "title": "Check for new accounts",
+          "artifacts": [
+            "security-events",
+            "sam-hive",
+            "auth-log"
+          ],
+          "description": "Event 4720 (account created), 4728/4732 (group membership). New Linux users."
+        },
+        {
+          "title": "Analyze email/cloud access",
+          "artifacts": [
+            "browser-history",
+            "dns-cache"
+          ],
+          "description": "Webmail access, cloud console logins, OAuth token usage."
+        }
+      ],
+      "mitre": [
+        "T1078",
+        "T1110",
+        "T1136",
+        "T1098"
+      ]
     }
   ]
 }
