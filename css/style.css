@@ -552,6 +552,8 @@ body {
 .badge-network      { background: var(--vp-c-blue-soft); color: var(--vp-c-blue); }
 .badge-useractivity { background: var(--vp-c-red-soft); color: var(--vp-c-red); }
 .badge-persistence  { background: var(--vp-c-red-soft); color: var(--vp-c-red); }
+.badge-linux        { background: var(--vp-c-yellow-soft); color: var(--vp-c-yellow); }
+.badge-macos        { background: var(--vp-c-cyan-soft); color: var(--vp-c-cyan); }
 
 /* ===================== DETAIL OVERLAY ===================== */
 

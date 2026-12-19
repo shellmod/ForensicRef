@@ -155,7 +155,9 @@ document.addEventListener("DOMContentLoaded", () => {
       "Event Logs": "badge-eventlogs",
       "Network": "badge-network",
       "User Activity": "badge-useractivity",
-      "Persistence": "badge-persistence"
+      "Persistence": "badge-persistence",
+      "Linux": "badge-linux",
+      "macOS": "badge-macos"
     };
     return map[cat] || "";
   }

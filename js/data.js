@@ -1047,6 +1047,793 @@ const ARTIFACTS = [
       "Do shortcut files point to suspicious locations?"
     ],
     notes: "Check both per-user and all-users Startup folders. LNK files in Startup folders should be analyzed for their target path. Files can be hidden with Hidden+System attributes."
+  },
+  {
+    id: "bits-jobs",
+    name: "BITS Jobs",
+    category: "Persistence",
+    description: "Background Intelligent Transfer Service (BITS) allows asynchronous file transfers that persist across reboots. Attackers abuse BITS jobs for persistence and file download, as transfers continue even after the creating process exits.",
+    paths: [
+      "C:\\ProgramData\\Microsoft\\Network\\Downloader\\qmgr0.dat",
+      "C:\\ProgramData\\Microsoft\\Network\\Downloader\\qmgr1.dat"
+    ],
+    format: "ESE database (qmgr*.dat) + BITS API",
+    tools: ["bitsadmin.exe", "Get-BitsTransfer", "BitsParser", "ANSSI-FR/bits_parser"],
+    evidence: [
+      "Job name, description, and owner SID",
+      "Source URL and destination path",
+      "Job creation and modification timestamps",
+      "Notification command line (SetNotifyCmdLine persistence)",
+      "Job state (queued, transferring, error, complete)",
+      "Bytes transferred"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target BITS",
+      powershell: "Get-BitsTransfer -AllUsers | Format-List *",
+      cmd: "bitsadmin /list /allusers /verbose"
+    },
+    mitre: ["T1197"],
+    questions: [
+      "Are there suspicious BITS jobs with notification commands?",
+      "What files were downloaded and from where?",
+      "Are there BITS jobs owned by unusual users?",
+      "Do any jobs have SetNotifyCmdLine configured (persistence)?"
+    ],
+    notes: "BITS jobs with SetNotifyCmdLine are a stealthy persistence mechanism - the command runs when the job completes or errors. Jobs can persist for up to 90 days. The qmgr database survives reboots."
+  },
+  {
+    id: "appinit-dlls",
+    name: "AppInit_DLLs",
+    category: "Persistence",
+    description: "Registry values that cause DLLs to be loaded into every user-mode process that links to User32.dll. Commonly abused for DLL injection persistence. Disabled by default on Windows 8+ with Secure Boot.",
+    paths: [
+      "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Windows\\AppInit_DLLs",
+      "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Windows\\LoadAppInit_DLLs",
+      "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows NT\\CurrentVersion\\Windows\\AppInit_DLLs"
+    ],
+    format: "Registry values (REG_SZ)",
+    tools: ["Autoruns (Sysinternals)", "Registry Explorer", "RegRipper"],
+    evidence: [
+      "DLL paths loaded into every process",
+      "LoadAppInit_DLLs enable flag (0 or 1)",
+      "32-bit vs 64-bit DLL entries (WOW6432Node)",
+      "Registry key last write timestamp"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      powershell: "Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Windows' | Select AppInit_DLLs, LoadAppInit_DLLs",
+      cmd: "reg query \"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Windows\" /v AppInit_DLLs"
+    },
+    mitre: ["T1546.010"],
+    questions: [
+      "Are there any DLLs configured in AppInit_DLLs?",
+      "Is LoadAppInit_DLLs enabled?",
+      "Do the DLL paths point to legitimate locations?",
+      "Are the referenced DLLs signed?"
+    ],
+    notes: "On Windows 8+ with Secure Boot, AppInit_DLLs is disabled unless LoadAppInit_DLLs=1 and RequireSignedAppInit_DLLs=0. Check both native and WOW6432Node keys."
+  },
+  {
+    id: "com-hijacking",
+    name: "COM Object Hijacking",
+    category: "Persistence",
+    description: "COM (Component Object Model) hijacking abuses the Windows COM object lookup order. By placing a malicious DLL in HKCU\\CLSID, it shadows the legitimate HKLM registration and loads attacker code when the COM object is instantiated.",
+    paths: [
+      "HKCU\\Software\\Classes\\CLSID\\{GUID}\\InprocServer32",
+      "HKCU\\Software\\Classes\\CLSID\\{GUID}\\LocalServer32",
+      "HKLM\\SOFTWARE\\Classes\\CLSID\\{GUID}\\InprocServer32",
+      "HKCU\\Software\\Classes\\CLSID\\{GUID}\\TreatAs"
+    ],
+    format: "Registry values (REG_SZ, REG_EXPAND_SZ)",
+    tools: ["Autoruns (Sysinternals)", "Registry Explorer", "COMHijackToolkit"],
+    evidence: [
+      "HKCU CLSID entries overriding HKLM (hijacking indicator)",
+      "InprocServer32 DLL paths pointing to unusual locations",
+      "TreatAs redirects pointing to different CLSIDs",
+      "Known hijacked CLSIDs (MMC, Explorer, TaskScheduler)"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target RegistryHivesUser",
+      powershell: "Get-ChildItem 'HKCU:\\Software\\Classes\\CLSID' -ErrorAction SilentlyContinue | ForEach { Get-ItemProperty \"$($_.PSPath)\\InprocServer32\" -ErrorAction SilentlyContinue }",
+      cmd: "reg query HKCU\\Software\\Classes\\CLSID /s /f InprocServer32"
+    },
+    mitre: ["T1546.015"],
+    questions: [
+      "Are there HKCU CLSID entries shadowing HKLM?",
+      "Do any InprocServer32 entries point to non-standard paths?",
+      "Are there TreatAs redirects in HKCU?",
+      "Are the referenced DLLs digitally signed?"
+    ],
+    notes: "COM hijacking is very stealthy - triggers when any application uses the hijacked COM object. Well-known targets: {BCDE0395-E52F-467C-8E3D-C4579291692E} (MMDeviceEnumerator), {4590F811-1D3A-11D0-891F-00AA004B2E24} (WBEM Locator)."
+  },
+  {
+    id: "ifeo",
+    name: "Image File Execution Options (IFEO)",
+    category: "Persistence",
+    description: "IFEO registry key allows setting a debugger for any executable. Attackers abuse this to intercept program execution - when the target runs, the debugger (malicious binary) is launched instead with the original process as an argument.",
+    paths: [
+      "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\<exe>\\Debugger",
+      "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\<exe>\\GlobalFlag",
+      "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\<exe>\\Debugger"
+    ],
+    format: "Registry values (REG_SZ)",
+    tools: ["Autoruns (Sysinternals)", "Registry Explorer", "RegRipper"],
+    evidence: [
+      "Debugger value set for executables (hijack indicator)",
+      "GlobalFlag modifications (silent process exit monitoring)",
+      "Target executable names with IFEO entries",
+      "Registry key last write timestamp"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      powershell: "Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options' | ForEach { Get-ItemProperty $_.PSPath -Name Debugger -ErrorAction SilentlyContinue }",
+      cmd: "reg query \"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\" /s /v Debugger"
+    },
+    mitre: ["T1546.012"],
+    questions: [
+      "Are there IFEO Debugger entries for common executables?",
+      "Is the Debugger path pointing to a legitimate debugger?",
+      "Are accessibility tool executables being intercepted (sethc.exe, utilman.exe)?",
+      "Are there GlobalFlag entries for SilentProcessExit monitoring?"
+    ],
+    notes: "Classic attack: setting Debugger for sethc.exe (Sticky Keys) or utilman.exe to get a SYSTEM shell from the login screen. Also abused via SilentProcessExit MonitorProcess for stealthy persistence."
+  },
+  {
+    id: "print-spooler",
+    name: "Print Spooler / Print Monitors",
+    category: "Persistence",
+    description: "The Windows Print Spooler service loads DLLs registered as print monitors and print processors. Attackers can register a malicious DLL as a print monitor for SYSTEM-level persistence.",
+    paths: [
+      "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Print\\Monitors\\<name>\\Driver",
+      "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Print\\Environments\\Windows x64\\Print Processors\\<name>\\Driver",
+      "C:\\Windows\\System32\\spool\\drivers\\*",
+      "C:\\Windows\\System32\\spool\\prtprocs\\*"
+    ],
+    format: "Registry values + DLL files",
+    tools: ["Autoruns (Sysinternals)", "Registry Explorer", "RegRipper"],
+    evidence: [
+      "Custom print monitor DLLs",
+      "Print processor DLLs in non-standard locations",
+      "Registry key last write timestamps",
+      "Unsigned DLLs in spool directories"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      powershell: "Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print\\Monitors' | ForEach { Get-ItemProperty $_.PSPath }",
+      cmd: "reg query HKLM\\SYSTEM\\CurrentControlSet\\Control\\Print\\Monitors /s"
+    },
+    mitre: ["T1547.010", "T1547.012"],
+    questions: [
+      "Are there non-default print monitors registered?",
+      "Do monitor DLL paths point to expected System32 locations?",
+      "Are there unsigned DLLs in the spool directories?",
+      "Were print monitor registry keys recently modified?"
+    ],
+    notes: "Print monitor DLLs are loaded by spoolsv.exe (runs as SYSTEM). Default monitors include: Local Port, Standard TCP/IP Port, USB Monitor, WSD Port. Any others are suspicious."
+  },
+
+  // ===================== FILE SYSTEM (additional) =====================
+  {
+    id: "logfile",
+    name: "$LogFile (NTFS Transaction Log)",
+    category: "File System",
+    description: "NTFS transaction log that records all metadata changes to the file system for crash recovery. Contains redo and undo operations for every MFT change, providing a detailed history of file system operations.",
+    paths: [
+      "\\$LogFile (root of NTFS volume)"
+    ],
+    format: "Binary (NTFS log records with redo/undo pairs)",
+    tools: ["NTFS Log Tracker", "LogFileParser", "TransactionLogParser"],
+    evidence: [
+      "File creation, deletion, and rename operations",
+      "Attribute modifications (timestamps, flags)",
+      "Directory index updates ($I30 changes)",
+      "Data stream modifications",
+      "Security descriptor changes",
+      "Chronological ordering of all MFT operations"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target LogFile",
+      powershell: "[Requires raw disk access - use FTK Imager or KAPE]",
+      cmd: "icat \\\\.\\C: 2 > .\\$LogFile"
+    },
+    mitre: ["T1070.004", "T1070.006"],
+    questions: [
+      "What file operations occurred in a specific time window?",
+      "Were files created then quickly deleted?",
+      "Was file metadata modified (potential timestomping)?",
+      "What was the sequence of operations during an incident?"
+    ],
+    notes: "$LogFile is typically 64MB and wraps around, overwriting old entries. Combined with $MFT and $UsnJrnl, provides the most complete picture of file system activity. Requires raw disk access."
+  },
+  {
+    id: "zone-identifier",
+    name: "Zone.Identifier ADS",
+    category: "File System",
+    description: "When a file is downloaded from the internet or received via email, Windows attaches a Zone.Identifier Alternate Data Stream (ADS) marking it as from an untrusted zone (Mark of the Web). Contains the source URL and referrer.",
+    paths: [
+      "<file>:Zone.Identifier:$DATA"
+    ],
+    format: "Text (INI-style key=value pairs in ADS)",
+    tools: ["streams.exe (Sysinternals)", "Get-Content -Stream", "dir /r"],
+    evidence: [
+      "ZoneId (3 = Internet, 4 = Restricted)",
+      "HostUrl - the URL the file was downloaded from",
+      "ReferrerUrl - the page that linked to the download",
+      "AppZoneId - application that downloaded the file"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target ZoneIdentifier",
+      powershell: "Get-Item 'C:\\Users\\*\\Downloads\\*' | ForEach { Get-Content $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue }",
+      cmd: "dir /r C:\\Users\\%USERNAME%\\Downloads\\"
+    },
+    mitre: ["T1553.005", "T1204"],
+    questions: [
+      "Where was a file downloaded from?",
+      "What website referred the download?",
+      "Was the Mark of the Web stripped (bypassed)?",
+      "Which application downloaded the file?"
+    ],
+    notes: "Attackers may strip Zone.Identifier to bypass SmartScreen and macro protections. Absence of MOTW on a downloaded file is itself suspicious. Check with: Get-Content file.exe -Stream Zone.Identifier"
+  },
+  {
+    id: "thumbcache",
+    name: "Thumbcache",
+    category: "File System",
+    description: "Windows caches thumbnail images for files browsed in Explorer. Thumbnails persist even after the original file is deleted, providing evidence that a file existed and was viewed.",
+    paths: [
+      "C:\\Users\\<user>\\AppData\\Local\\Microsoft\\Windows\\Explorer\\thumbcache_*.db",
+      "C:\\Users\\<user>\\AppData\\Local\\Microsoft\\Windows\\Explorer\\iconcache_*.db"
+    ],
+    format: "Binary database (Windows Thumbnail Cache format)",
+    tools: ["Thumbcache Viewer", "Thumbs Viewer", "thumbcache_viewer_cmd"],
+    evidence: [
+      "Thumbnail images of viewed files (even deleted files)",
+      "Cache entry IDs (can be correlated with $I30)",
+      "Image dimensions and format",
+      "Evidence that specific images/documents were on disk"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target Thumbcache",
+      powershell: "Copy-Item 'C:\\Users\\*\\AppData\\Local\\Microsoft\\Windows\\Explorer\\thumbcache_*.db' .\\collected\\",
+      cmd: "copy \"C:\\Users\\%USERNAME%\\AppData\\Local\\Microsoft\\Windows\\Explorer\\thumbcache_*.db\" .\\collected\\"
+    },
+    mitre: ["T1083"],
+    questions: [
+      "Were specific images or documents viewed by the user?",
+      "Are there thumbnails for files that no longer exist?",
+      "What type of content was accessed?"
+    ],
+    notes: "Multiple cache files exist for different thumbnail sizes (32, 96, 256, 1024, etc.). Thumbnails.db (deprecated) may still exist on removable media. Correlate with Shellbags for access timestamps."
+  },
+  {
+    id: "windows-search",
+    name: "Windows.edb (Search Index)",
+    category: "File System",
+    description: "Windows Search indexes file content, metadata, emails, and other data sources into an ESE database. Contains parsed content from documents, emails, and file properties even after the originals are deleted.",
+    paths: [
+      "C:\\ProgramData\\Microsoft\\Search\\Data\\Applications\\Windows\\Windows.edb"
+    ],
+    format: "ESE database (Extensible Storage Engine)",
+    tools: ["WinSearchDBAnalyzer", "ese2csv", "ESEDatabaseView (NirSoft)"],
+    evidence: [
+      "Indexed file paths and properties",
+      "File content snippets and metadata",
+      "Email content and headers (Outlook integration)",
+      "File timestamps and sizes from indexing",
+      "Evidence of deleted files still in the index",
+      "OneNote and other application data"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target WindowsSearchIndex",
+      powershell: "esentutl.exe /y 'C:\\ProgramData\\Microsoft\\Search\\Data\\Applications\\Windows\\Windows.edb' /d .\\Windows.edb",
+      cmd: "esentutl.exe /y \"C:\\ProgramData\\Microsoft\\Search\\Data\\Applications\\Windows\\Windows.edb\" /d .\\Windows.edb"
+    },
+    mitre: ["T1005"],
+    questions: [
+      "What files were indexed on the system?",
+      "Are there references to files that no longer exist?",
+      "What email content was indexed?",
+      "What documents contained specific keywords?"
+    ],
+    notes: "Windows.edb can be very large (GB+). It is locked during runtime - use esentutl /y for offline copy. The index may contain content snippets from deleted files, making it valuable for data recovery investigations."
+  },
+  {
+    id: "boot-config",
+    name: "Boot Configuration Data (BCD)",
+    category: "File System",
+    description: "BCD store contains boot configuration including boot entries, recovery settings, and boot flags. Attackers may modify BCD to disable recovery, enable boot debugging, or add malicious boot entries.",
+    paths: [
+      "C:\\Boot\\BCD",
+      "\\EFI\\Microsoft\\Boot\\BCD (UEFI systems)",
+      "HKLM\\BCD00000000"
+    ],
+    format: "Registry hive (binary)",
+    tools: ["bcdedit.exe", "Registry Explorer", "BCD-Edit GUI"],
+    evidence: [
+      "Boot entries and operating system loaders",
+      "Recovery enabled/disabled status",
+      "Boot debugging configuration",
+      "Safe mode settings",
+      "Integrity checks disabled (testsigning)",
+      "Custom boot entries (potential bootkits)"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target BCD",
+      powershell: "bcdedit /enum all > .\\bcd_config.txt; Copy-Item 'C:\\Boot\\BCD' .\\collected\\",
+      cmd: "bcdedit /enum all > .\\bcd_config.txt"
+    },
+    mitre: ["T1542", "T1490"],
+    questions: [
+      "Has recovery been disabled (bcdedit /set recoveryenabled No)?",
+      "Is test signing enabled (unsigned drivers)?",
+      "Are there suspicious boot entries?",
+      "Has boot integrity checking been disabled?"
+    ],
+    notes: "Ransomware commonly runs: bcdedit /set {default} recoveryenabled No and bcdedit /set {default} bootstatuspolicy ignoreallfailures. Check for these modifications."
+  },
+  {
+    id: "sccm-logs",
+    name: "SCCM / MECM Client Logs",
+    category: "File System",
+    description: "System Center Configuration Manager (SCCM/MECM) client logs record software deployments, inventory scans, patch installations, and remote actions. Provides a history of managed software changes on endpoints.",
+    paths: [
+      "C:\\Windows\\CCM\\Logs\\*",
+      "C:\\Windows\\ccmsetup\\Logs\\*",
+      "C:\\Windows\\SysWOW64\\CCM\\Logs\\*"
+    ],
+    format: "Text log files (.log, CMTrace format)",
+    tools: ["CMTrace", "OneTrace", "PowerShell", "SCCM Log Viewer"],
+    evidence: [
+      "Software deployments and installations",
+      "Package downloads and execution",
+      "Inventory collection records",
+      "Remote control sessions",
+      "Patch and update installation history",
+      "Policy evaluation and compliance status"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target SCCM",
+      powershell: "Copy-Item 'C:\\Windows\\CCM\\Logs\\*' -Destination .\\collected\\ -Recurse",
+      cmd: "xcopy C:\\Windows\\CCM\\Logs .\\collected\\CCMLogs /s /e"
+    },
+    mitre: ["T1072", "T1021"],
+    questions: [
+      "What software was deployed to this endpoint?",
+      "Were there remote control sessions?",
+      "What packages were downloaded and from where?",
+      "Was SCCM used as a lateral movement vector?"
+    ],
+    notes: "Key logs: execmgr.log (execution), AppDiscovery.log (app detection), CAS.log (content access), PolicyAgent.log (policy). SCCM can be abused for lateral movement via application deployment."
+  },
+  {
+    id: "wmi-repository",
+    name: "WMI Repository",
+    category: "File System",
+    description: "The WMI repository stores all WMI class definitions, instances, and event subscriptions. Contains evidence of WMI-based persistence, lateral movement, and reconnaissance activities.",
+    paths: [
+      "C:\\Windows\\System32\\wbem\\Repository\\OBJECTS.DATA",
+      "C:\\Windows\\System32\\wbem\\Repository\\INDEX.BTR",
+      "C:\\Windows\\System32\\wbem\\Repository\\MAPPING*.MAP"
+    ],
+    format: "Binary (WMI internal database format)",
+    tools: ["PyWMIPersistenceFinder", "python-cim", "WMI Explorer", "flare-wmi"],
+    evidence: [
+      "WMI event subscriptions (persistence)",
+      "WMI class definitions (custom classes for data storage)",
+      "Event filter queries and consumer actions",
+      "Namespace permissions and security",
+      "Repository modification timestamps"
+    ],
+    collection: {
+      kape: "kape --tsource C: --tdest .\\output --target WMI",
+      powershell: "Copy-Item 'C:\\Windows\\System32\\wbem\\Repository\\*' -Destination .\\collected\\WMI\\",
+      cmd: "xcopy C:\\Windows\\System32\\wbem\\Repository .\\collected\\WMI /s /e"
+    },
+    mitre: ["T1546.003", "T1047"],
+    questions: [
+      "Are there malicious WMI event subscriptions?",
+      "Were custom WMI classes created to store data?",
+      "What event filters and consumers are configured?",
+      "Has the WMI repository been recently modified?"
+    ],
+    notes: "FLARE team's python-cim can parse the raw WMI repository offline. WMI repository corruption can indicate anti-forensic tampering. Check for CommandLineEventConsumer and ActiveScriptEventConsumer."
+  },
+
+  // ===================== LINUX =====================
+  {
+    id: "bash-history",
+    name: "Bash History",
+    category: "Linux",
+    description: "Bash shell command history records all commands typed by a user. Stored per-user in the home directory. Critical for understanding attacker actions on compromised Linux systems.",
+    paths: [
+      "/home/<user>/.bash_history",
+      "/root/.bash_history",
+      "/home/<user>/.zsh_history",
+      "/home/<user>/.python_history"
+    ],
+    format: "Plain text (one command per line, optionally with timestamps)",
+    tools: ["cat", "less", "grep", "bash forensics scripts"],
+    evidence: [
+      "Commands executed by the user",
+      "Timestamps (if HISTTIMEFORMAT is set)",
+      "Downloaded files and URLs accessed",
+      "Reconnaissance commands (whoami, id, uname, ifconfig)",
+      "Lateral movement commands (ssh, scp)",
+      "Data exfiltration commands (curl, wget, nc)"
+    ],
+    collection: {
+      kape: "N/A (Linux artifact)",
+      powershell: "N/A",
+      cmd: "cp /home/*/.bash_history ./collected/ && cp /root/.bash_history ./collected/"
+    },
+    mitre: ["T1552.003", "T1059.004"],
+    questions: [
+      "What commands did the attacker run?",
+      "Were any tools downloaded?",
+      "Was there lateral movement (ssh, scp)?",
+      "Was data exfiltrated (curl, wget, nc)?"
+    ],
+    notes: "Attackers often clear history: unset HISTFILE, history -c, > ~/.bash_history, or export HISTSIZE=0. Check if .bash_history is suspiciously empty or missing. HISTTIMEFORMAT enables timestamps."
+  },
+  {
+    id: "auth-log",
+    name: "Authentication Logs",
+    category: "Linux",
+    description: "Linux authentication logs record login attempts (SSH, sudo, su), PAM events, and user authentication activities. Primary source for detecting unauthorized access and brute force attacks.",
+    paths: [
+      "/var/log/auth.log (Debian/Ubuntu)",
+      "/var/log/secure (RHEL/CentOS)",
+      "/var/log/faillog",
+      "/var/log/lastlog",
+      "/var/log/btmp (failed logins)",
+      "/var/log/wtmp (successful logins)"
+    ],
+    format: "Syslog text format (auth.log) / Binary (wtmp, btmp, lastlog)",
+    tools: ["last", "lastb", "lastlog", "utmpdump", "aureport", "journalctl"],
+    evidence: [
+      "SSH login attempts (success and failure)",
+      "Source IP addresses of logins",
+      "sudo command usage",
+      "su (switch user) activity",
+      "PAM authentication events",
+      "Account lockouts and failures"
+    ],
+    collection: {
+      kape: "N/A (Linux artifact)",
+      powershell: "N/A",
+      cmd: "cp /var/log/auth.log* ./collected/ && cp /var/log/wtmp ./collected/ && cp /var/log/btmp ./collected/"
+    },
+    mitre: ["T1078", "T1110", "T1021.004"],
+    questions: [
+      "Who logged in and from where?",
+      "Were there brute force attempts?",
+      "Was sudo used to escalate privileges?",
+      "Were there logins from unusual IP addresses?"
+    ],
+    notes: "Use 'last -f /var/log/wtmp' for login history, 'lastb -f /var/log/btmp' for failed attempts. Logs are rotated by logrotate - check auth.log.1, auth.log.2.gz etc. On systemd: journalctl -u sshd."
+  },
+  {
+    id: "crontab",
+    name: "Cron Jobs",
+    category: "Linux",
+    description: "Cron is the Linux task scheduler. Crontab files define scheduled commands per-user and system-wide. Commonly abused for persistence by adding reverse shells or downloading/executing payloads on a schedule.",
+    paths: [
+      "/var/spool/cron/crontabs/<user> (Debian/Ubuntu)",
+      "/var/spool/cron/<user> (RHEL/CentOS)",
+      "/etc/crontab",
+      "/etc/cron.d/*",
+      "/etc/cron.daily/*",
+      "/etc/cron.hourly/*",
+      "/etc/cron.weekly/*",
+      "/etc/cron.monthly/*"
+    ],
+    format: "Plain text (cron schedule format)",
+    tools: ["crontab -l", "cat", "find", "auditd"],
+    evidence: [
+      "Scheduled commands and scripts",
+      "Execution frequency and timing",
+      "User context for each cron job",
+      "Scripts referenced by cron entries",
+      "File modification timestamps on crontab files"
+    ],
+    collection: {
+      kape: "N/A (Linux artifact)",
+      powershell: "N/A",
+      cmd: "crontab -l -u root > ./collected/root_crontab.txt && cp -r /etc/cron.* ./collected/ && cp -r /var/spool/cron/ ./collected/"
+    },
+    mitre: ["T1053.003"],
+    questions: [
+      "Are there suspicious cron jobs?",
+      "Do any entries download and execute scripts from the internet?",
+      "Are there reverse shell commands in cron?",
+      "Were crontab files recently modified?"
+    ],
+    notes: "Check for base64-encoded commands, pipes to bash/sh, curl/wget calls, and netcat reverse shells in cron entries. Anacron (/etc/anacrontab) runs missed jobs on systems that aren't always on."
+  },
+  {
+    id: "syslog",
+    name: "Syslog / Journal",
+    category: "Linux",
+    description: "Central system logging facility recording kernel messages, service status, application events, and system errors. Systemd journal (journald) provides structured binary logging on modern distributions.",
+    paths: [
+      "/var/log/syslog (Debian/Ubuntu)",
+      "/var/log/messages (RHEL/CentOS)",
+      "/var/log/kern.log",
+      "/var/log/daemon.log",
+      "/run/log/journal/ (systemd journal, volatile)",
+      "/var/log/journal/ (systemd journal, persistent)"
+    ],
+    format: "Syslog text format / systemd journal (binary)",
+    tools: ["journalctl", "cat", "grep", "rsyslog", "syslog-ng"],
+    evidence: [
+      "Kernel messages (module loading, errors)",
+      "Service start/stop events",
+      "Network interface changes",
+      "Mount/unmount operations",
+      "Application errors and warnings",
+      "Firewall (iptables/nftables) log entries"
+    ],
+    collection: {
+      kape: "N/A (Linux artifact)",
+      powershell: "N/A",
+      cmd: "cp /var/log/syslog* ./collected/ && cp /var/log/messages* ./collected/ && journalctl --since '7 days ago' > ./collected/journal.txt"
+    },
+    mitre: ["T1070.002", "T1562.001"],
+    questions: [
+      "Were there suspicious kernel module loads?",
+      "Were services unexpectedly stopped?",
+      "Were firewall rules modified?",
+      "Were logs tampered with or cleared?"
+    ],
+    notes: "Use 'journalctl -p err' for errors, 'journalctl -u <service>' for specific services, 'journalctl --since/--until' for time ranges. Check for log gaps that may indicate tampering."
+  },
+  {
+    id: "linux-persistence",
+    name: "Linux Persistence Mechanisms",
+    category: "Linux",
+    description: "Beyond cron, Linux has multiple persistence mechanisms including systemd services/timers, init scripts, shell profile scripts, SSH authorized keys, and kernel module autoloading.",
+    paths: [
+      "/etc/systemd/system/*.service",
+      "/home/<user>/.ssh/authorized_keys",
+      "/etc/profile.d/*.sh",
+      "/home/<user>/.bashrc",
+      "/home/<user>/.profile",
+      "/etc/rc.local",
+      "/etc/init.d/*",
+      "/etc/modules-load.d/*.conf",
+      "/etc/ld.so.preload"
+    ],
+    format: "Various (systemd unit files, shell scripts, text config)",
+    tools: ["systemctl", "find", "chkrootkit", "rkhunter", "auditd"],
+    evidence: [
+      "Custom systemd services and timers",
+      "SSH authorized keys (unauthorized access)",
+      "Shell profile backdoors (.bashrc, .profile)",
+      "rc.local commands (legacy init persistence)",
+      "ld.so.preload entries (shared library injection)",
+      "Kernel module autoloading configuration"
+    ],
+    collection: {
+      kape: "N/A (Linux artifact)",
+      powershell: "N/A",
+      cmd: "systemctl list-unit-files --type=service > ./collected/services.txt && cp /home/*/.ssh/authorized_keys ./collected/ && cat /etc/ld.so.preload > ./collected/ld_preload.txt 2>/dev/null"
+    },
+    mitre: ["T1543.002", "T1098.004", "T1546.004"],
+    questions: [
+      "Are there unauthorized SSH keys?",
+      "Were custom systemd services created?",
+      "Are there backdoors in shell profiles?",
+      "Is ld.so.preload being used for library injection?"
+    ],
+    notes: "ld.so.preload is the Linux equivalent of AppInit_DLLs - any library listed here is loaded into every process. Check /etc/ld.so.preload and LD_PRELOAD environment variable. Rootkits often use kernel modules in /etc/modules-load.d/."
+  },
+  {
+    id: "linux-network",
+    name: "Linux Network Artifacts",
+    category: "Linux",
+    description: "Linux network forensic artifacts include connection logs, firewall rules, DNS resolver configuration, hosts file modifications, and network service configurations.",
+    paths: [
+      "/var/log/ufw.log (Ubuntu firewall)",
+      "/etc/hosts",
+      "/etc/resolv.conf",
+      "/etc/iptables/rules.v4",
+      "/proc/net/tcp (live connections)",
+      "/var/log/apache2/access.log",
+      "/var/log/nginx/access.log"
+    ],
+    format: "Text (various formats)",
+    tools: ["ss", "netstat", "iptables -L", "ufw status", "tcpdump", "lsof -i"],
+    evidence: [
+      "Active and historical network connections",
+      "Firewall rules (allow/deny)",
+      "DNS resolver configuration changes",
+      "Hosts file poisoning entries",
+      "Web server access logs (source IPs, requests)",
+      "Network service configurations"
+    ],
+    collection: {
+      kape: "N/A (Linux artifact)",
+      powershell: "N/A",
+      cmd: "ss -tulpn > ./collected/connections.txt && cp /etc/hosts ./collected/ && iptables-save > ./collected/iptables.txt && cp /var/log/ufw.log ./collected/"
+    },
+    mitre: ["T1049", "T1562.004"],
+    questions: [
+      "What network connections are active?",
+      "Were firewall rules modified?",
+      "Was the hosts file tampered with?",
+      "Were web servers used for C2 or data staging?"
+    ],
+    notes: "Use 'ss -tulpn' for listening sockets with PIDs. /proc/net/tcp provides raw socket data on live systems. Check for unexpected LISTEN ports and established connections to external IPs."
+  },
+
+  // ===================== macOS =====================
+  {
+    id: "macos-unified-log",
+    name: "Unified Log (macOS)",
+    category: "macOS",
+    description: "Apple's Unified Logging System replaces traditional syslog. Records system, application, and user events with high granularity. Stored in a compressed binary format with structured metadata.",
+    paths: [
+      "/var/db/diagnostics/Persist/*.tracev3",
+      "/var/db/diagnostics/Special/*.tracev3",
+      "/var/db/diagnostics/Signpost/*.tracev3",
+      "/var/db/uuidtext/"
+    ],
+    format: "Binary (tracev3 compressed format)",
+    tools: ["log show (macOS CLI)", "Unified Log Parser (Mandiant)", "macos-UnifiedLogs (Crowdstrike)", "logarchive"],
+    evidence: [
+      "Process execution with full command lines",
+      "Network connections and DNS queries",
+      "File system operations",
+      "User authentication events",
+      "Application launch and quit events",
+      "Bluetooth and WiFi connections"
+    ],
+    collection: {
+      kape: "N/A (macOS artifact)",
+      powershell: "N/A",
+      cmd: "log collect --output ./collected/system_logs.logarchive && log show --style syslog --last 7d > ./collected/unified_log.txt"
+    },
+    mitre: ["T1070.002"],
+    questions: [
+      "What processes were executed?",
+      "What network connections were made?",
+      "When did the user authenticate?",
+      "What applications were launched?"
+    ],
+    notes: "Unified logs have three persistence levels: memory (lost on reboot), persist (days-weeks), and special (long-term). Use 'log show --predicate' for filtered queries. 'log collect' creates a portable archive."
+  },
+  {
+    id: "macos-plist",
+    name: "Property Lists (plist)",
+    category: "macOS",
+    description: "macOS uses property list files extensively for application preferences, system configuration, launch agents/daemons, and persistence mechanisms. Available in XML, binary, and JSON formats.",
+    paths: [
+      "/Library/LaunchAgents/*.plist",
+      "/Library/LaunchDaemons/*.plist",
+      "~/Library/LaunchAgents/*.plist",
+      "~/Library/Preferences/*.plist",
+      "/System/Library/LaunchDaemons/*.plist"
+    ],
+    format: "XML, Binary plist, or JSON",
+    tools: ["plutil", "defaults read", "PlistBuddy", "plistlib (Python)"],
+    evidence: [
+      "Launch agents and daemons (persistence)",
+      "Program paths and arguments",
+      "Run conditions (RunAtLoad, KeepAlive, StartInterval)",
+      "Application preferences and history",
+      "User account configurations"
+    ],
+    collection: {
+      kape: "N/A (macOS artifact)",
+      powershell: "N/A",
+      cmd: "cp /Library/LaunchAgents/*.plist ./collected/ && cp /Library/LaunchDaemons/*.plist ./collected/ && cp ~/Library/LaunchAgents/*.plist ./collected/"
+    },
+    mitre: ["T1543.001", "T1543.004"],
+    questions: [
+      "Are there suspicious LaunchAgents or LaunchDaemons?",
+      "Do any plist entries reference unusual paths?",
+      "Are there hidden or recently created persistence plists?",
+      "What programs are configured to run at load?"
+    ],
+    notes: "LaunchDaemons run as root, LaunchAgents run as the user. Key suspicious indicators: RunAtLoad=true with ProgramArguments pointing to /tmp or user directories. Use 'plutil -convert xml1' to read binary plists."
+  },
+  {
+    id: "macos-fsevents",
+    name: "FSEvents (File System Events)",
+    category: "macOS",
+    description: "macOS FSEvents logs record every file system change (creation, deletion, modification, rename) on every mounted volume. Stored in compressed binary files in .fseventsd directories. Provides months of file system history.",
+    paths: [
+      "/.fseventsd/*",
+      "/System/Volumes/Data/.fseventsd/*"
+    ],
+    format: "Compressed binary (gzip with custom header)",
+    tools: ["FSEventsParser (G-C Partners)", "mac_apt", "Crowdstrike AutoMacTC"],
+    evidence: [
+      "File and directory creation events",
+      "File modifications and content changes",
+      "File and directory deletions",
+      "File renames and moves",
+      "Symbolic link operations",
+      "Mount/unmount events"
+    ],
+    collection: {
+      kape: "N/A (macOS artifact)",
+      powershell: "N/A",
+      cmd: "cp -r /.fseventsd ./collected/fseventsd"
+    },
+    mitre: ["T1070.004"],
+    questions: [
+      "What files were created or modified in a time window?",
+      "Were files deleted to cover tracks?",
+      "What happened on removable media?",
+      "Were application bundles modified?"
+    ],
+    notes: "FSEvents files are numbered sequentially and compressed. They can go back months depending on disk activity. Event IDs can be correlated across multiple volumes. .fseventsd/fseventsd-uuid marks a new event stream."
+  },
+  {
+    id: "macos-quarantine",
+    name: "Quarantine Events (macOS)",
+    category: "macOS",
+    description: "Similar to Windows Zone.Identifier, macOS marks downloaded files with quarantine extended attributes (com.apple.quarantine) and logs download events in a SQLite database. Records the source URL and downloading application.",
+    paths: [
+      "~/Library/Preferences/com.apple.LaunchServices.QuarantineEventsV2 (SQLite)",
+      "File extended attribute: com.apple.quarantine"
+    ],
+    format: "SQLite database + extended attributes",
+    tools: ["sqlite3", "xattr", "mac_apt", "Crowdstrike AutoMacTC"],
+    evidence: [
+      "Downloaded file URLs",
+      "Download timestamps",
+      "Downloading application (browser, email client)",
+      "Quarantine agent bundle ID",
+      "Whether the file was opened despite the quarantine warning"
+    ],
+    collection: {
+      kape: "N/A (macOS artifact)",
+      powershell: "N/A",
+      cmd: "cp ~/Library/Preferences/com.apple.LaunchServices.QuarantineEventsV2 ./collected/ && xattr -l <file>"
+    },
+    mitre: ["T1553.005", "T1204"],
+    questions: [
+      "What files were downloaded and from where?",
+      "What application was used for the download?",
+      "Did the user bypass the Gatekeeper warning?",
+      "When were suspicious files downloaded?"
+    ],
+    notes: "The QuarantineEventsV2 database persists download history even after files are deleted. Use: sqlite3 QuarantineEventsV2 'SELECT datetime(LSQuarantineTimeStamp+978307200,\"unixepoch\"), LSQuarantineDataURLString, LSQuarantineOriginURLString FROM LSQuarantineEvent ORDER BY LSQuarantineTimeStamp DESC'"
+  },
+  {
+    id: "macos-tcc",
+    name: "TCC Database (macOS)",
+    category: "macOS",
+    description: "Transparency, Consent, and Control (TCC) database tracks which applications have been granted access to protected resources like camera, microphone, screen recording, full disk access, and accessibility features.",
+    paths: [
+      "~/Library/Application Support/com.apple.TCC/TCC.db (user)",
+      "/Library/Application Support/com.apple.TCC/TCC.db (system)"
+    ],
+    format: "SQLite database",
+    tools: ["sqlite3", "tccutil", "mac_apt"],
+    evidence: [
+      "Applications with Full Disk Access",
+      "Screen recording permissions",
+      "Camera and microphone access grants",
+      "Accessibility permissions (used by keyloggers)",
+      "Permission grant timestamps",
+      "Whether permissions were user-granted or programmatically set"
+    ],
+    collection: {
+      kape: "N/A (macOS artifact)",
+      powershell: "N/A",
+      cmd: "cp ~/Library/Application\\ Support/com.apple.TCC/TCC.db ./collected/TCC_user.db && cp /Library/Application\\ Support/com.apple.TCC/TCC.db ./collected/TCC_system.db"
+    },
+    mitre: ["T1548", "T1056.001"],
+    questions: [
+      "What applications have Full Disk Access?",
+      "Were accessibility permissions granted to unknown apps?",
+      "Is screen recording enabled for suspicious applications?",
+      "Were TCC permissions programmatically injected?"
+    ],
+    notes: "Malware often needs TCC permissions for keylogging (Accessibility) or screen capture (Screen Recording). TCC database manipulation has been used to bypass macOS security. Check for recently granted permissions to unsigned applications."
   }
 ];
 
@@ -1057,5 +1844,7 @@ const CATEGORIES = [
   { id: "Event Logs", icon: "\uD83D\uDCCB", description: "Windows event log channels" },
   { id: "Network", icon: "\uD83C\uDF10", description: "Network activity and connections" },
   { id: "User Activity", icon: "\uD83D\uDC64", description: "User actions and file access" },
-  { id: "Persistence", icon: "\uD83D\uDD12", description: "Autostart and persistence mechanisms" }
+  { id: "Persistence", icon: "\uD83D\uDD12", description: "Autostart and persistence mechanisms" },
+  { id: "Linux", icon: "\uD83D\uDC27", description: "Linux system forensic artifacts" },
+  { id: "macOS", icon: "\uD83C\uDF4E", description: "macOS forensic artifacts and databases" }
 ];
