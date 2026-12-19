@@ -141,4 +141,3 @@ Edit `js/data.js` and add an entry to the `ARTIFACTS` array:
 - [SANS DFIR](https://www.sans.org/digital-forensics-incident-response/) - Forensic methodology
 - [MITRE ATT&CK](https://attack.mitre.org/) - Technique framework
 - [thehacker.recipes](https://www.thehacker.recipes/) - Design inspiration
-- [DFIRHub](https://github.com/LasCC/DFIRHub) - Project inspiration
