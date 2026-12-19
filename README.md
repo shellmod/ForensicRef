@@ -2,7 +2,6 @@
 
 Multi-platform forensic artifacts reference for Windows, Linux, and macOS. Browse, search, and explore 75+ artifacts with collection commands, MITRE ATT&CK mappings, investigation playbooks, and forensic analysis guides.
 
-Inspired by [thehacker.recipes](https://www.thehacker.recipes/) and [DFIRHub](https://github.com/LasCC/DFIRHub).
 
 ## Features
 
