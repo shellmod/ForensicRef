@@ -3,8 +3,8 @@
     "name": "ForensicRef",
     "version": "3.0",
     "description": "Windows, Linux & macOS forensic artifacts reference with playbooks",
-    "artifact_count": 55,
-    "playbook_count": 7,
+    "artifact_count": 69,
+    "playbook_count": 12,
     "categories": [
       "Execution",
       "File System",
@@ -16,7 +16,7 @@
       "Linux",
       "macOS"
     ],
-    "generated": "2026-12-19T16:55:28.036Z"
+    "generated": "2026-12-19T17:02:26.903Z"
   },
   "categories": [
     {
@@ -2273,6 +2273,588 @@
         "Were TCC permissions programmatically injected?"
       ],
       "notes": "Malware often needs TCC permissions for keylogging (Accessibility) or screen capture (Screen Recording). TCC database manipulation has been used to bypass macOS security. Check for recently granted permissions to unsigned applications."
+    },
+    {
+      "id": "rdp-bitmap-cache",
+      "name": "RDP Bitmap Cache",
+      "category": "User Activity",
+      "description": "Remote Desktop Protocol caches bitmap images of remote sessions locally. These cached tiles can be reassembled to reconstruct screenshots of what the user saw on the remote system, even after the session ends.",
+      "paths": [
+        "C:\\Users\\<user>\\AppData\\Local\\Microsoft\\Terminal Server Client\\Cache\\bcache*.bmc",
+        "C:\\Users\\<user>\\AppData\\Local\\Microsoft\\Terminal Server Client\\Cache\\cache*.bin"
+      ],
+      "format": "Binary bitmap cache (BMC format)",
+      "tools": [
+        "bmc-tools (ANSSI)",
+        "RDP Bitmap Cache Parser",
+        "BMCViewer"
+      ],
+      "evidence": [
+        "Visual fragments of remote desktop sessions",
+        "Screenshots of applications used on remote systems",
+        "Text visible on remote screens (passwords, documents)",
+        "Evidence of remote system interaction"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target RemoteDesktopCache",
+        "powershell": "Copy-Item 'C:\\Users\\*\\AppData\\Local\\Microsoft\\Terminal Server Client\\Cache\\*' -Destination .\\collected\\",
+        "cmd": "xcopy \"%USERPROFILE%\\AppData\\Local\\Microsoft\\Terminal Server Client\\Cache\" .\\collected\\ /s"
+      },
+      "mitre": [
+        "T1021.001"
+      ],
+      "questions": [
+        "What was visible on the remote desktop during the session?",
+        "Were sensitive documents or credentials visible?",
+        "What applications were used on the remote system?",
+        "Can screenshots be reconstructed from cache tiles?"
+      ],
+      "notes": "Use ANSSI's bmc-tools to extract bitmap tiles from cache files. Tiles are 64x64 pixels and can be reassembled into partial screenshots. Cache persists across sessions and survives reboots."
+    },
+    {
+      "id": "activities-cache",
+      "name": "ActivitiesCache.db (Timeline)",
+      "category": "User Activity",
+      "description": "Windows Timeline (Activity History) stores a SQLite database of user activities including application usage, file access, browsing history, and cross-device activities synced via Microsoft account.",
+      "paths": [
+        "C:\\Users\\<user>\\AppData\\Local\\ConnectedDevicesPlatform\\<account>\\ActivitiesCache.db"
+      ],
+      "format": "SQLite database",
+      "tools": [
+        "WxTCmd (Eric Zimmerman)",
+        "DB Browser for SQLite",
+        "ActivitiesCache Parser"
+      ],
+      "evidence": [
+        "Application usage with timestamps",
+        "Files and URLs accessed",
+        "Activity duration and focus time",
+        "Device name and platform (cross-device sync)",
+        "Clipboard content synced across devices",
+        "Application display text and descriptions"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target ActivitiesCache",
+        "powershell": "Copy-Item 'C:\\Users\\*\\AppData\\Local\\ConnectedDevicesPlatform\\*\\ActivitiesCache.db' -Destination .\\collected\\",
+        "cmd": "for /d %u in (C:\\Users\\*) do xcopy \"%u\\AppData\\Local\\ConnectedDevicesPlatform\\*\\ActivitiesCache.db\" .\\collected\\ /s"
+      },
+      "mitre": [
+        "T1083",
+        "T1005"
+      ],
+      "questions": [
+        "What applications were used and when?",
+        "What files were opened by the user?",
+        "Was the account active on other devices?",
+        "What was the user doing during a specific time window?"
+      ],
+      "notes": "Timeline was introduced in Windows 10 1803. Even if the UI feature is disabled, the database may still be populated. Cross-device sync via Microsoft account can reveal activity on other machines."
+    },
+    {
+      "id": "clipboard-history",
+      "name": "Clipboard History",
+      "category": "User Activity",
+      "description": "Windows 10+ Clipboard History stores copied items (text, images, HTML) persistently. Can reveal passwords, commands, and sensitive data that was copied to the clipboard.",
+      "paths": [
+        "C:\\Users\\<user>\\AppData\\Local\\Microsoft\\Windows\\Clipboard\\",
+        "HKCU\\Software\\Microsoft\\Clipboard\\"
+      ],
+      "format": "JSON files + Binary data",
+      "tools": [
+        "ClipboardHistoryViewer",
+        "PowerShell",
+        "Manual JSON parsing"
+      ],
+      "evidence": [
+        "Text copied to clipboard (including passwords)",
+        "Images copied to clipboard",
+        "HTML content copied from browsers",
+        "Timestamps of copy operations",
+        "Pinned clipboard items"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target ClipboardHistory",
+        "powershell": "Get-Clipboard -Format Text; Copy-Item 'C:\\Users\\*\\AppData\\Local\\Microsoft\\Windows\\Clipboard\\*' -Destination .\\collected\\ -Recurse",
+        "cmd": "xcopy \"%USERPROFILE%\\AppData\\Local\\Microsoft\\Windows\\Clipboard\" .\\collected\\Clipboard /s /e"
+      },
+      "mitre": [
+        "T1115"
+      ],
+      "questions": [
+        "Were passwords or credentials copied to clipboard?",
+        "What text was recently copied?",
+        "Were commands or scripts copied before execution?",
+        "Is clipboard sync enabled across devices?"
+      ],
+      "notes": "Clipboard History requires Win+V to enable. When enabled with cloud sync, clipboard content is shared across devices signed into the same Microsoft account. Check registry for EnableClipboardHistory and EnableCloudClipboard values."
+    },
+    {
+      "id": "defender-logs",
+      "name": "Windows Defender Logs",
+      "category": "Event Logs",
+      "description": "Microsoft Defender Antivirus logs record threat detections, scan results, real-time protection events, exclusions, and tamper protection status. Critical for understanding if malware was detected and what action was taken.",
+      "paths": [
+        "C:\\Windows\\System32\\winevt\\Logs\\Microsoft-Windows-Windows Defender%4Operational.evtx",
+        "C:\\ProgramData\\Microsoft\\Windows Defender\\Support\\MPLog-*.log",
+        "C:\\ProgramData\\Microsoft\\Windows Defender\\Scans\\History\\"
+      ],
+      "format": "EVTX (Event Log) + Text logs + Binary detection history",
+      "tools": [
+        "Event Viewer",
+        "EvtxExplorer",
+        "Get-MpThreatDetection",
+        "MPLogParser"
+      ],
+      "evidence": [
+        "Threat detections with malware names and paths (Event 1116/1117)",
+        "Real-time protection state changes (Event 5001/5004)",
+        "Exclusions added (Event 5007) - often abused by attackers",
+        "Tamper protection events",
+        "Scan start/completion and results",
+        "Definition update history"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target WindowsDefender",
+        "powershell": "Get-MpThreatDetection | Format-List *; Copy-Item 'C:\\ProgramData\\Microsoft\\Windows Defender\\Support\\MPLog-*' -Destination .\\collected\\",
+        "cmd": "wevtutil epl \"Microsoft-Windows-Windows Defender/Operational\" .\\collected\\Defender.evtx"
+      },
+      "mitre": [
+        "T1562.001",
+        "T1027"
+      ],
+      "questions": [
+        "Were threats detected? What was the detection name?",
+        "Was real-time protection disabled?",
+        "Were exclusions added (attacker evasion)?",
+        "Was tamper protection triggered?",
+        "Did Defender quarantine or allow the threat?"
+      ],
+      "notes": "Key Event IDs: 1116 (detection), 1117 (action taken), 5001 (RTP disabled), 5007 (config change/exclusion). Attackers commonly add exclusions via Set-MpPreference -ExclusionPath. Check MPLog files for detailed scan and detection data."
+    },
+    {
+      "id": "powershell-transcripts",
+      "name": "PowerShell Transcripts",
+      "category": "Event Logs",
+      "description": "PowerShell transcript logging records complete input/output of PowerShell sessions to text files. When enabled, provides a full record of all commands typed and output displayed, including timestamps and user context.",
+      "paths": [
+        "C:\\Users\\<user>\\Documents\\PowerShell_transcript.*.txt (default)",
+        "C:\\PSTranscripts\\*.txt (common custom location)",
+        "Configured via: HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\Transcription"
+      ],
+      "format": "Plain text (timestamped command/output log)",
+      "tools": [
+        "Notepad",
+        "PowerShell",
+        "grep/findstr",
+        "SIEM integration"
+      ],
+      "evidence": [
+        "Complete command input and output",
+        "Session start/stop timestamps",
+        "User and machine context",
+        "Working directory for each command",
+        "Decoded versions of encoded commands"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target PowerShellTranscripts",
+        "powershell": "Get-ChildItem 'C:\\Users\\*\\Documents\\PowerShell_transcript*' -Recurse | Copy-Item -Destination .\\collected\\",
+        "cmd": "dir /s /b C:\\Users\\*\\Documents\\PowerShell_transcript*.txt > .\\collected\\transcript_list.txt"
+      },
+      "mitre": [
+        "T1059.001"
+      ],
+      "questions": [
+        "What PowerShell commands were executed?",
+        "Were encoded commands decoded in transcripts?",
+        "What was the output of reconnaissance commands?",
+        "Were credentials or tokens visible in output?"
+      ],
+      "notes": "Enable via GPO: Administrative Templates > Windows Components > PowerShell > Turn on PowerShell Transcription. Set OutputDirectory to a central share. Transcripts capture decoded commands even when -EncodedCommand is used."
+    },
+    {
+      "id": "group-policy-logs",
+      "name": "Group Policy Logs",
+      "category": "Event Logs",
+      "description": "Group Policy operational logs record policy application, changes, and errors. Can reveal GPO-based attacks, policy modifications for persistence, and lateral movement via Group Policy deployment.",
+      "paths": [
+        "C:\\Windows\\System32\\winevt\\Logs\\Microsoft-Windows-GroupPolicy%4Operational.evtx",
+        "C:\\Windows\\debug\\UserMode\\gpsvc.log",
+        "C:\\Windows\\System32\\GroupPolicy\\",
+        "\\\\<domain>\\SYSVOL\\<domain>\\Policies\\"
+      ],
+      "format": "EVTX (Event Log) + Text debug logs",
+      "tools": [
+        "Event Viewer",
+        "gpresult",
+        "DVCP (Domain Viewer for Computer Policies)"
+      ],
+      "evidence": [
+        "GPO application and processing times",
+        "Policy changes and new GPOs applied",
+        "Failed policy applications (errors)",
+        "Scheduled task deployment via GPO",
+        "Software installation via GPO",
+        "Logon/startup script execution via GPO"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target GroupPolicy",
+        "powershell": "gpresult /H .\\collected\\gpresult.html; Copy-Item 'C:\\Windows\\System32\\GroupPolicy\\*' -Destination .\\collected\\GP\\ -Recurse",
+        "cmd": "gpresult /H .\\collected\\gpresult.html && wevtutil epl \"Microsoft-Windows-GroupPolicy/Operational\" .\\collected\\GroupPolicy.evtx"
+      },
+      "mitre": [
+        "T1484.001",
+        "T1072"
+      ],
+      "questions": [
+        "Were new GPOs applied recently?",
+        "Were scripts or tasks deployed via GPO?",
+        "Were GPO-based persistence mechanisms installed?",
+        "Were policy changes made to weaken security?"
+      ],
+      "notes": "GPO abuse is a powerful domain-wide attack. Check for: new scheduled tasks in GPO, startup scripts, software deployment, and security policy weakening (password policy, audit policy). SYSVOL contains the GPO templates."
+    },
+    {
+      "id": "credential-manager",
+      "name": "Credential Manager / DPAPI",
+      "category": "Registry",
+      "description": "Windows Credential Manager stores saved passwords for websites, network resources, and applications. Credentials are encrypted using DPAPI (Data Protection API) with keys derived from the user's password.",
+      "paths": [
+        "C:\\Users\\<user>\\AppData\\Local\\Microsoft\\Credentials\\*",
+        "C:\\Users\\<user>\\AppData\\Roaming\\Microsoft\\Credentials\\*",
+        "C:\\Users\\<user>\\AppData\\Roaming\\Microsoft\\Protect\\<SID>\\* (DPAPI master keys)",
+        "C:\\Windows\\System32\\config\\systemprofile\\AppData\\Local\\Microsoft\\Credentials\\*"
+      ],
+      "format": "Binary (DPAPI-encrypted credential blobs)",
+      "tools": [
+        "mimikatz (dpapi module)",
+        "SharpDPAPI",
+        "DPAPImk2john",
+        "Credential File View (NirSoft)"
+      ],
+      "evidence": [
+        "Saved passwords for websites and applications",
+        "Network resource credentials (SMB, RDP)",
+        "Windows Vault entries",
+        "DPAPI master key metadata (creation dates, SIDs)",
+        "Domain backup key usage (domain-wide decryption)"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target DPAPI",
+        "powershell": "cmdkey /list; Copy-Item 'C:\\Users\\*\\AppData\\*\\Microsoft\\Credentials\\*' -Destination .\\collected\\ -Recurse",
+        "cmd": "cmdkey /list > .\\collected\\credentials.txt && dir /s C:\\Users\\*\\AppData\\*\\Microsoft\\Credentials\\"
+      },
+      "mitre": [
+        "T1555.004",
+        "T1003.004"
+      ],
+      "questions": [
+        "What credentials are stored in Credential Manager?",
+        "Were DPAPI master keys accessed or exported?",
+        "Was the domain backup key used to decrypt credentials?",
+        "Were credentials harvested by an attacker?"
+      ],
+      "notes": "Attackers use mimikatz 'dpapi::cred' to decrypt stored credentials if they have the user's password or DPAPI master key. Domain admins can decrypt any user's credentials using the domain DPAPI backup key."
+    },
+    {
+      "id": "volume-shadow-copies",
+      "name": "Volume Shadow Copies (VSS)",
+      "category": "File System",
+      "description": "Volume Shadow Copy Service creates point-in-time snapshots of volumes. Shadows contain previous versions of files, registry hives, and system state. Attackers delete them; forensicators recover evidence from them.",
+      "paths": [
+        "\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy<N>\\",
+        "System Restore Points"
+      ],
+      "format": "Copy-on-write volume snapshots",
+      "tools": [
+        "vssadmin",
+        "vshadow",
+        "ShadowExplorer",
+        "Arsenal Image Mounter"
+      ],
+      "evidence": [
+        "Previous versions of files (before encryption/deletion)",
+        "Registry hive snapshots (prior system state)",
+        "Deleted files recoverable from shadow copies",
+        "Event logs from before clearing",
+        "Pre-attack system configuration"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target VSS",
+        "powershell": "vssadmin list shadows; (Get-WmiObject Win32_ShadowCopy).DeviceObject | ForEach { cmd /c mklink /d C:\\VSS_$([guid]::NewGuid().ToString().Substring(0,8)) $_ }",
+        "cmd": "vssadmin list shadows"
+      },
+      "mitre": [
+        "T1490",
+        "T1006"
+      ],
+      "questions": [
+        "Are there shadow copies available?",
+        "Were shadow copies deleted (ransomware indicator)?",
+        "Can pre-attack file versions be recovered?",
+        "Do shadow copies contain cleared event logs?"
+      ],
+      "notes": "Ransomware commonly runs: vssadmin delete shadows /all /quiet. Check for Event ID 7036 (VSS service state) and process creation events for vssadmin.exe or wmic shadowcopy delete. Shadow copies can be mounted read-only for analysis."
+    },
+    {
+      "id": "pagefile",
+      "name": "pagefile.sys / hiberfil.sys",
+      "category": "File System",
+      "description": "The Windows page file (pagefile.sys) contains memory pages swapped to disk, and the hibernation file (hiberfil.sys) contains a compressed RAM dump from the last hibernation. Both can contain fragments of processes, passwords, and decrypted data.",
+      "paths": [
+        "C:\\pagefile.sys",
+        "C:\\hiberfil.sys",
+        "C:\\swapfile.sys (UWP apps)"
+      ],
+      "format": "Binary (raw memory pages / compressed RAM dump)",
+      "tools": [
+        "Volatility (hibernation)",
+        "strings",
+        "bulk_extractor",
+        "Hibernation Recon"
+      ],
+      "evidence": [
+        "Process memory fragments swapped to disk",
+        "Cleartext passwords and encryption keys",
+        "Chat messages and email content",
+        "URLs and web content",
+        "Command line arguments from running processes",
+        "Full RAM snapshot (hibernation file)"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target Pagefile",
+        "powershell": "[Requires raw disk access - use FTK Imager]",
+        "cmd": "[Locked during runtime - acquire from forensic image or FTK Imager]"
+      },
+      "mitre": [
+        "T1005"
+      ],
+      "questions": [
+        "Are there cleartext credentials in the page file?",
+        "Can process memory be recovered?",
+        "Does the hibernation file contain a usable RAM dump?",
+        "Are there artifacts of deleted processes?"
+      ],
+      "notes": "pagefile.sys is locked during runtime - must be acquired from a forensic image or via raw disk access. hiberfil.sys can be decompressed and analyzed with Volatility as a memory image. Use bulk_extractor for automated credential and artifact extraction."
+    },
+    {
+      "id": "auditd-logs",
+      "name": "Auditd Logs",
+      "category": "Linux",
+      "description": "The Linux Audit Framework (auditd) provides detailed kernel-level auditing of system calls, file access, authentication, and security-relevant events. Far more granular than syslog, it records who did what, when, and to which objects.",
+      "paths": [
+        "/var/log/audit/audit.log",
+        "/var/log/audit/audit.log.1",
+        "/etc/audit/auditd.conf",
+        "/etc/audit/rules.d/*.rules"
+      ],
+      "format": "Key-value text format (one event per line)",
+      "tools": [
+        "ausearch",
+        "aureport",
+        "auditctl",
+        "go-audit",
+        "laurel"
+      ],
+      "evidence": [
+        "System call traces (execve, open, connect, etc.)",
+        "File access and permission changes",
+        "User authentication events",
+        "Process execution with full arguments",
+        "Network socket operations",
+        "SELinux/AppArmor denials",
+        "Privilege escalation attempts"
+      ],
+      "collection": {
+        "kape": "N/A (Linux artifact)",
+        "powershell": "N/A",
+        "cmd": "cp /var/log/audit/audit.log* ./collected/ && auditctl -l > ./collected/audit_rules.txt && aureport --summary > ./collected/audit_summary.txt"
+      },
+      "mitre": [
+        "T1562.001",
+        "T1059.004"
+      ],
+      "questions": [
+        "What processes were executed (ausearch -sc execve)?",
+        "Were sensitive files accessed?",
+        "Were audit rules modified or disabled?",
+        "Were there privilege escalation attempts?",
+        "What network connections were made?"
+      ],
+      "notes": "Key aureport commands: aureport -au (auth), aureport -x (executables), aureport -f (files), aureport --anomaly. Use ausearch -k <key> to filter by rule keys. Auditd can be configured to watch specific files, directories, and system calls."
+    },
+    {
+      "id": "docker-logs",
+      "name": "Docker / Container Logs",
+      "category": "Linux",
+      "description": "Docker daemon logs, container logs, and container metadata provide forensic evidence of containerized application activity, container creation/destruction, image pulls, and runtime behavior.",
+      "paths": [
+        "/var/lib/docker/containers/<id>/<id>-json.log",
+        "/var/lib/docker/image/",
+        "/var/lib/docker/overlay2/",
+        "/var/log/docker.log (or journalctl -u docker)"
+      ],
+      "format": "JSON logs + Binary image layers + Overlay filesystem",
+      "tools": [
+        "docker logs",
+        "docker inspect",
+        "docker history",
+        "dive",
+        "container-diff"
+      ],
+      "evidence": [
+        "Container stdout/stderr output",
+        "Container creation metadata (image, command, env vars)",
+        "Image pull history and layer contents",
+        "Network configuration and port mappings",
+        "Volume mounts and data access",
+        "Container start/stop/restart events"
+      ],
+      "collection": {
+        "kape": "N/A (Linux artifact)",
+        "powershell": "N/A",
+        "cmd": "docker ps -a > ./collected/containers.txt && docker images > ./collected/images.txt && cp -r /var/lib/docker/containers/ ./collected/docker_containers/"
+      },
+      "mitre": [
+        "T1610",
+        "T1612"
+      ],
+      "questions": [
+        "What containers were running during the incident?",
+        "Were containers created for cryptomining or C2?",
+        "What images were pulled and from where?",
+        "Were sensitive host paths mounted into containers?",
+        "Were container escape techniques used?"
+      ],
+      "notes": "Check for: privileged containers (--privileged), host network mode, sensitive mount points (/etc, /var/run/docker.sock), unusual images. Container escape indicators: nsenter, chroot, mount of host filesystem. Docker socket access = root on host."
+    },
+    {
+      "id": "macos-spotlight",
+      "name": "Spotlight Metadata",
+      "category": "macOS",
+      "description": "Spotlight indexes file content and metadata for search. The Spotlight database contains file attributes, content snippets, and timestamps even for files that have been deleted, providing evidence of past file existence.",
+      "paths": [
+        "/.Spotlight-V100/Store-V2/<UUID>/",
+        "/System/Volumes/Data/.Spotlight-V100/",
+        "Per-file: mdls <file> (extended attributes)"
+      ],
+      "format": "Binary database (Spotlight store format)",
+      "tools": [
+        "mdfind",
+        "mdls",
+        "spotlight_parser (mac_apt)",
+        "Crowdstrike AutoMacTC"
+      ],
+      "evidence": [
+        "File metadata (name, size, type, dates)",
+        "Content snippets indexed from documents",
+        "kMDItemWhereFroms (download source URL)",
+        "kMDItemLastUsedDate (last opened)",
+        "File existence proof (even after deletion)",
+        "Application bundle information"
+      ],
+      "collection": {
+        "kape": "N/A (macOS artifact)",
+        "powershell": "N/A",
+        "cmd": "mdfind 'kMDItemContentType == \"com.apple.application-bundle\"' > ./collected/apps.txt && mdls -name kMDItemWhereFroms -name kMDItemLastUsedDate <file>"
+      },
+      "mitre": [
+        "T1083",
+        "T1005"
+      ],
+      "questions": [
+        "What files existed on the system?",
+        "Where were files downloaded from (kMDItemWhereFroms)?",
+        "When was a file last opened?",
+        "Are there records of deleted files in the Spotlight index?"
+      ],
+      "notes": "kMDItemWhereFroms contains both the download URL and the referring page URL - similar to Windows Zone.Identifier. Use 'mdls' to query individual file metadata. Spotlight store persists indexed metadata after file deletion."
+    },
+    {
+      "id": "macos-safari",
+      "name": "Safari History & Downloads",
+      "category": "macOS",
+      "description": "Safari stores browsing history, downloads, bookmarks, and cached data in SQLite databases and plists. The downloads database includes file paths, download URLs, and whether files were opened.",
+      "paths": [
+        "~/Library/Safari/History.db",
+        "~/Library/Safari/Downloads.plist",
+        "~/Library/Safari/Bookmarks.plist",
+        "~/Library/Safari/LastSession.plist",
+        "~/Library/Caches/com.apple.Safari/Cache.db"
+      ],
+      "format": "SQLite database + Property lists",
+      "tools": [
+        "sqlite3",
+        "plutil",
+        "mac_apt",
+        "Crowdstrike AutoMacTC",
+        "BrowsingHistoryView"
+      ],
+      "evidence": [
+        "URLs visited with timestamps",
+        "Page titles and visit counts",
+        "Download URLs, file paths, and sizes",
+        "Whether downloaded files were opened",
+        "Bookmarked sites",
+        "Last browsing session tabs"
+      ],
+      "collection": {
+        "kape": "N/A (macOS artifact)",
+        "powershell": "N/A",
+        "cmd": "cp ~/Library/Safari/History.db ./collected/ && cp ~/Library/Safari/Downloads.plist ./collected/"
+      },
+      "mitre": [
+        "T1204",
+        "T1189"
+      ],
+      "questions": [
+        "What websites were visited?",
+        "What files were downloaded and from where?",
+        "Were downloaded files opened?",
+        "What was the user's last browsing session?"
+      ],
+      "notes": "Safari History.db query: SELECT h.visit_time + 978307200 as timestamp, i.url, h.title FROM history_visits h JOIN history_items i ON h.history_item = i.id ORDER BY h.visit_time DESC. visit_time uses Mac Absolute Time (seconds since 2001-01-01)."
+    },
+    {
+      "id": "macos-keychain",
+      "name": "Keychain",
+      "category": "macOS",
+      "description": "macOS Keychain stores passwords, certificates, encryption keys, and secure notes. Multiple keychains exist per user (login, local items, System). Analyzing keychain metadata reveals what credentials were stored and accessed.",
+      "paths": [
+        "~/Library/Keychains/login.keychain-db",
+        "~/Library/Keychains/<UUID>/keychain-2.db (local items)",
+        "/Library/Keychains/System.keychain"
+      ],
+      "format": "SQLite database (keychain-2.db) / Binary (legacy .keychain-db)",
+      "tools": [
+        "security (macOS CLI)",
+        "chainbreaker",
+        "keychaindump",
+        "KeychainParser"
+      ],
+      "evidence": [
+        "Stored website and application passwords",
+        "WiFi network credentials",
+        "Certificate and key metadata",
+        "Secure note contents",
+        "Password creation and modification dates",
+        "Access control lists (which apps can read which entries)"
+      ],
+      "collection": {
+        "kape": "N/A (macOS artifact)",
+        "powershell": "N/A",
+        "cmd": "security dump-keychain -d login.keychain-db > ./collected/keychain_dump.txt 2>&1 && cp ~/Library/Keychains/login.keychain-db ./collected/"
+      },
+      "mitre": [
+        "T1555.001",
+        "T1552.001"
+      ],
+      "questions": [
+        "What credentials are stored in the keychain?",
+        "Were keychain items recently added or modified?",
+        "Which applications have access to specific passwords?",
+        "Were keychain credentials dumped by an attacker?"
+      ],
+      "notes": "The login keychain is unlocked when the user logs in. 'security dump-keychain -d' requires the keychain password or user interaction. chainbreaker can extract entries from an unlocked keychain or with the master key. Local Items keychain requires the user's password."
     }
   ],
   "playbooks": [
@@ -2857,6 +3439,415 @@
         "T1110",
         "T1136",
         "T1098"
+      ]
+    },
+    {
+      "id": "insider-threat",
+      "name": "Insider Threat Investigation",
+      "icon": "👤",
+      "description": "Investigate potential insider threats: data theft by employees, unauthorized access, policy violations, and evidence of pre-resignation data staging.",
+      "steps": [
+        {
+          "title": "Review file access patterns",
+          "artifacts": [
+            "shellbags",
+            "jump-lists",
+            "lnk-files",
+            "usn-journal"
+          ],
+          "description": "Identify access to sensitive directories, unusual file browsing patterns, and after-hours activity."
+        },
+        {
+          "title": "Check USB device usage",
+          "artifacts": [
+            "usb-devices",
+            "security-events"
+          ],
+          "description": "USB storage connections: when, what device, what volume serial. Check for large data copies."
+        },
+        {
+          "title": "Analyze data staging",
+          "artifacts": [
+            "usn-journal",
+            "mft",
+            "recycle-bin",
+            "prefetch"
+          ],
+          "description": "Look for creation of archives (zip/rar/7z), files moved to USB paths, or staging directories."
+        },
+        {
+          "title": "Check cloud uploads",
+          "artifacts": [
+            "browser-history",
+            "dns-cache",
+            "srum",
+            "activities-cache"
+          ],
+          "description": "Personal cloud storage access (Google Drive, Dropbox, personal email), file sharing sites."
+        },
+        {
+          "title": "Review print activity",
+          "artifacts": [
+            "security-events",
+            "print-spooler",
+            "prefetch"
+          ],
+          "description": "Check print spooler logs for printing of sensitive documents."
+        },
+        {
+          "title": "Analyze email activity",
+          "artifacts": [
+            "browser-history",
+            "windows-search",
+            "prefetch"
+          ],
+          "description": "Forwarding corporate email to personal accounts, large attachment sends."
+        },
+        {
+          "title": "Check clipboard and screenshots",
+          "artifacts": [
+            "clipboard-history",
+            "activities-cache",
+            "rdp-bitmap-cache"
+          ],
+          "description": "Clipboard history for copied data, screenshot tools usage, RDP to personal systems."
+        },
+        {
+          "title": "Timeline reconstruction",
+          "artifacts": [
+            "bam-dam",
+            "userassist",
+            "prefetch",
+            "security-events"
+          ],
+          "description": "Build a timeline of user activity in the days before departure."
+        }
+      ],
+      "mitre": [
+        "T1052",
+        "T1567",
+        "T1074",
+        "T1005",
+        "T1115"
+      ]
+    },
+    {
+      "id": "supply-chain",
+      "name": "Supply Chain Attack Investigation",
+      "icon": "⛓️",
+      "description": "Investigate compromised software supply chains: identify trojanized updates, compromised build systems, malicious dependencies, and backdoored software.",
+      "steps": [
+        {
+          "title": "Identify the compromised software",
+          "artifacts": [
+            "amcache",
+            "shimcache",
+            "prefetch",
+            "sccm-logs"
+          ],
+          "description": "Find the trojanized application via execution artifacts. Check SCCM for deployment records."
+        },
+        {
+          "title": "Verify software integrity",
+          "artifacts": [
+            "zone-identifier",
+            "macos-quarantine"
+          ],
+          "description": "Check download sources, digital signatures, and file hashes against known-good versions."
+        },
+        {
+          "title": "Analyze post-install activity",
+          "artifacts": [
+            "sysmon-events",
+            "powershell-events",
+            "prefetch"
+          ],
+          "description": "Look for unexpected child processes, network connections, or file drops after installation."
+        },
+        {
+          "title": "Check persistence installed",
+          "artifacts": [
+            "run-keys",
+            "scheduled-tasks",
+            "services",
+            "wmi-subscriptions"
+          ],
+          "description": "Supply chain implants often install secondary persistence after initial execution."
+        },
+        {
+          "title": "Review network C2 activity",
+          "artifacts": [
+            "firewall-logs",
+            "dns-cache",
+            "srum",
+            "network-profiles"
+          ],
+          "description": "Identify C2 domains, beaconing patterns, and data exfiltration from the backdoor."
+        },
+        {
+          "title": "Determine blast radius",
+          "artifacts": [
+            "sccm-logs",
+            "group-policy-logs",
+            "security-events"
+          ],
+          "description": "How many systems received the compromised update? Check deployment logs."
+        },
+        {
+          "title": "Analyze package managers (Linux)",
+          "artifacts": [
+            "bash-history",
+            "syslog",
+            "auditd-logs"
+          ],
+          "description": "Check pip/npm/gem install history, modified packages, typosquatting indicators."
+        }
+      ],
+      "mitre": [
+        "T1195",
+        "T1195.001",
+        "T1195.002",
+        "T1072"
+      ]
+    },
+    {
+      "id": "webshell",
+      "name": "Web Shell Detection",
+      "icon": "🕷️",
+      "description": "Detect and investigate web shells: identify uploaded web shells, their capabilities, commands executed, and lateral movement from web servers.",
+      "steps": [
+        {
+          "title": "Check web server access logs",
+          "artifacts": [
+            "linux-network"
+          ],
+          "description": "Analyze access logs for POST requests to unusual files, long query strings, encoded payloads."
+        },
+        {
+          "title": "Find web shell files",
+          "artifacts": [
+            "usn-journal",
+            "mft",
+            "macos-fsevents"
+          ],
+          "description": "Look for recently created/modified files in web directories: .aspx, .php, .jsp, .jspx files."
+        },
+        {
+          "title": "Analyze web server process activity",
+          "artifacts": [
+            "sysmon-events",
+            "auditd-logs",
+            "prefetch"
+          ],
+          "description": "w3wp.exe/httpd/nginx spawning cmd.exe, powershell.exe, or /bin/sh is a strong web shell indicator."
+        },
+        {
+          "title": "Review executed commands",
+          "artifacts": [
+            "powershell-events",
+            "bash-history",
+            "security-events"
+          ],
+          "description": "What commands were executed through the web shell? Check for whoami, ipconfig, net user."
+        },
+        {
+          "title": "Check for data access",
+          "artifacts": [
+            "shellbags",
+            "usn-journal",
+            "auditd-logs"
+          ],
+          "description": "What files were accessed or exfiltrated via the web shell?"
+        },
+        {
+          "title": "Identify lateral movement",
+          "artifacts": [
+            "security-events",
+            "auth-log",
+            "rdp-events"
+          ],
+          "description": "Did the attacker pivot from the web server to internal systems?"
+        },
+        {
+          "title": "Check for persistence",
+          "artifacts": [
+            "scheduled-tasks",
+            "crontab",
+            "services",
+            "linux-persistence"
+          ],
+          "description": "Web shell operators often install secondary persistence beyond the web shell itself."
+        }
+      ],
+      "mitre": [
+        "T1505.003",
+        "T1059",
+        "T1190"
+      ]
+    },
+    {
+      "id": "phishing",
+      "name": "Phishing Analysis",
+      "icon": "🎣",
+      "description": "Investigate phishing attacks: trace the email delivery, user interaction, payload execution, and post-compromise activity.",
+      "steps": [
+        {
+          "title": "Identify the phishing email/link",
+          "artifacts": [
+            "browser-history",
+            "zone-identifier",
+            "macos-quarantine"
+          ],
+          "description": "Find the download source URL in Zone.Identifier or Quarantine events. Check browser history for the phishing page."
+        },
+        {
+          "title": "Analyze the payload",
+          "artifacts": [
+            "prefetch",
+            "amcache",
+            "usn-journal",
+            "defender-logs"
+          ],
+          "description": "What file was downloaded? Was it executed? Did Defender detect it? Check for macro-enabled docs, scripts, executables."
+        },
+        {
+          "title": "Check credential harvesting",
+          "artifacts": [
+            "browser-history",
+            "security-events",
+            "credential-manager"
+          ],
+          "description": "Was it a credential phishing page? Check for subsequent unauthorized logins from new IPs."
+        },
+        {
+          "title": "Trace macro/script execution",
+          "artifacts": [
+            "powershell-events",
+            "sysmon-events",
+            "prefetch"
+          ],
+          "description": "If a document was opened, check for macro execution: WINWORD.EXE spawning powershell.exe or cmd.exe."
+        },
+        {
+          "title": "Identify downloaded payloads",
+          "artifacts": [
+            "prefetch",
+            "usn-journal",
+            "dns-cache"
+          ],
+          "description": "Macros often download second-stage payloads. Check DNS, Prefetch for curl/wget/certutil/bitsadmin."
+        },
+        {
+          "title": "Check post-compromise activity",
+          "artifacts": [
+            "security-events",
+            "run-keys",
+            "scheduled-tasks"
+          ],
+          "description": "What did the attacker do after initial access? Check for persistence and lateral movement."
+        },
+        {
+          "title": "Determine scope",
+          "artifacts": [
+            "security-events",
+            "auth-log"
+          ],
+          "description": "Were other users targeted? Check for the same source/URLs across multiple accounts."
+        }
+      ],
+      "mitre": [
+        "T1566",
+        "T1566.001",
+        "T1566.002",
+        "T1204"
+      ]
+    },
+    {
+      "id": "lolbins",
+      "name": "Living-off-the-Land (LOLBins)",
+      "icon": "🫛",
+      "description": "Detect abuse of legitimate system binaries (LOLBins) for execution, download, persistence, and defense evasion without dropping custom malware.",
+      "steps": [
+        {
+          "title": "Check common LOLBin execution",
+          "artifacts": [
+            "prefetch",
+            "amcache",
+            "shimcache",
+            "bam-dam"
+          ],
+          "description": "Look for execution of: certutil, bitsadmin, mshta, regsvr32, rundll32, cmstp, msiexec, wmic, forfiles, pcalua."
+        },
+        {
+          "title": "Analyze PowerShell abuse",
+          "artifacts": [
+            "powershell-events",
+            "powershell-transcripts",
+            "sysmon-events"
+          ],
+          "description": "Encoded commands (-enc), download cradles (IEX/Invoke-Expression), AMSI bypass attempts."
+        },
+        {
+          "title": "Check download activity via LOLBins",
+          "artifacts": [
+            "prefetch",
+            "sysmon-events",
+            "dns-cache"
+          ],
+          "description": "certutil -urlcache, bitsadmin /transfer, Invoke-WebRequest, curl, wget usage."
+        },
+        {
+          "title": "Review script host abuse",
+          "artifacts": [
+            "prefetch",
+            "sysmon-events",
+            "usn-journal"
+          ],
+          "description": "wscript.exe/cscript.exe running .vbs/.js files, mshta.exe running .hta files."
+        },
+        {
+          "title": "Check DLL side-loading",
+          "artifacts": [
+            "sysmon-events",
+            "amcache",
+            "shimcache"
+          ],
+          "description": "Legitimate executables loading malicious DLLs from non-standard paths."
+        },
+        {
+          "title": "Analyze WMIC and WinRM",
+          "artifacts": [
+            "sysmon-events",
+            "security-events",
+            "prefetch"
+          ],
+          "description": "wmic process call create, winrs commands, WinRM connections for remote execution."
+        },
+        {
+          "title": "Check scheduled task abuse",
+          "artifacts": [
+            "scheduled-tasks",
+            "task-scheduler-events",
+            "sysmon-events"
+          ],
+          "description": "schtasks.exe creating tasks with LOLBin actions: mshta, rundll32, regsvr32 as task actions."
+        },
+        {
+          "title": "Review Linux LOLBins",
+          "artifacts": [
+            "bash-history",
+            "auditd-logs",
+            "syslog"
+          ],
+          "description": "curl|bash, python -c, perl -e, socat, ncat, openssl s_client for data exfiltration or reverse shells."
+        }
+      ],
+      "mitre": [
+        "T1218",
+        "T1216",
+        "T1059",
+        "T1197",
+        "T1574.002"
       ]
     }
   ]
