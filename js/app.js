@@ -612,7 +612,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ===================== DETAIL VIEW =====================
 
   function showDetail(a) {
-    const collKeys = Object.keys(a.collection);
+    const collKeys = Object.keys(a.collection).filter(k => a.collection[k] && a.collection[k] !== "N/A");
     const platform = getPlatformForCategory(a.category);
     const platLabel = platform ? `<span class="detail-platform-tag">${platform.icon} ${platform.name}</span>` : "";
     const bm = isBookmarked(a.id);
@@ -631,9 +631,9 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="detail-section"><h4>${t("format")}</h4><p>${esc(a.format)}</p></div>
         <div class="detail-section"><h4>${t("parsingTools")}</h4><div class="detail-tools">${a.tools.map(t => `<span class="detail-tool">${esc(t)}</span>`).join("")}</div></div>
         <div class="detail-section"><h4>${t("evidenceAvailable")}</h4><ul>${a.evidence.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>
-        <div class="detail-section"><h4>${t("collectionCommands")}</h4>
+        ${collKeys.length ? `<div class="detail-section"><h4>${t("collectionCommands")}</h4>
           <div class="code-block"><div class="code-tabs">${collKeys.map((k, i) => `<button class="code-tab ${i === 0 ? 'active' : ''}" data-tab="${k}">${k.toUpperCase()}</button>`).join("")}</div>
-          ${collKeys.map((k, i) => `<div class="code-content ${i === 0 ? 'active' : ''}" data-tab="${k}">${esc(a.collection[k])}</div>`).join("")}</div></div>
+          ${collKeys.map((k, i) => `<div class="code-content ${i === 0 ? 'active' : ''}" data-tab="${k}">${esc(a.collection[k])}</div>`).join("")}</div></div>` : ""}
         <div class="detail-section"><h4>${t("mitreAttack")}</h4><div class="mitre-tags">${a.mitre.map(m => `<a class="mitre-tag mitre-clickable" data-technique="${m}">${m}</a>`).join("")}</div></div>
         <div class="detail-section"><h4>${t("investigationQuestions")}</h4><ul class="questions-list">${a.questions.map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>
         ${a.notes ? `<div class="detail-section"><h4>${t("notes")}</h4><div class="note-box">${esc(a.notes)}</div></div>` : ""}
