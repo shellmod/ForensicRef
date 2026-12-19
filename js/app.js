@@ -13,6 +13,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let activeCategory = "all";
 
+  // ===================== PLATFORM DEFINITIONS =====================
+
+  const PLATFORMS = [
+    {
+      id: "windows",
+      name: "Windows",
+      icon: "\uD83E\uDE9F",
+      categories: ["Execution", "File System", "Registry", "Event Logs", "Network", "User Activity", "Persistence"],
+      description: "Registry, NTFS, event logs, persistence mechanisms",
+    },
+    {
+      id: "linux",
+      name: "Linux",
+      icon: "\uD83D\uDC27",
+      categories: ["Linux"],
+      description: "System logs, authentication, cron, persistence",
+    },
+    {
+      id: "macos",
+      name: "macOS",
+      icon: "\uD83C\uDF4E",
+      categories: ["macOS"],
+      description: "Unified Log, plist, FSEvents, TCC, Quarantine",
+    }
+  ];
+
+  function getPlatformForCategory(catId) {
+    return PLATFORMS.find(p => p.categories.includes(catId));
+  }
+
   // ===================== THEME TOGGLE =====================
 
   const themeToggle = document.getElementById("theme-toggle");
@@ -56,7 +86,6 @@ document.addEventListener("DOMContentLoaded", () => {
       if (searchOverlay.classList.contains("active")) closeSearch();
       else closeDetail();
     }
-    // Ctrl+K or Cmd+K
     if ((e.ctrlKey || e.metaKey) && e.key === "k") {
       e.preventDefault();
       openSearch();
@@ -90,12 +119,15 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    searchResults.innerHTML = matches.map(a => `
-      <div class="search-result-item" data-id="${a.id}">
-        <span class="sr-cat">${a.category}</span>
-        <span class="sr-name">${escHtml(a.name)}</span>
-      </div>
-    `).join("");
+    searchResults.innerHTML = matches.map(a => {
+      const plat = getPlatformForCategory(a.category);
+      const platIcon = plat ? plat.icon + " " : "";
+      return `
+        <div class="search-result-item" data-id="${a.id}">
+          <span class="sr-cat">${platIcon}${a.category}</span>
+          <span class="sr-name">${escHtml(a.name)}</span>
+        </div>`;
+    }).join("");
 
     searchResults.querySelectorAll(".search-result-item").forEach(el => {
       el.addEventListener("click", () => {
@@ -119,18 +151,32 @@ document.addEventListener("DOMContentLoaded", () => {
       </a>
     </div>`;
 
-    html += `<div class="sidebar-group">
-      <div class="sidebar-group-title">Categories</div>`;
+    PLATFORMS.forEach(platform => {
+      const platformCats = CATEGORIES.filter(c => platform.categories.includes(c.id));
+      const platformCount = ARTIFACTS.filter(a => platform.categories.includes(a.category)).length;
 
-    CATEGORIES.forEach(cat => {
-      const count = ARTIFACTS.filter(a => a.category === cat.id).length;
-      html += `<a class="sidebar-link ${activeCategory === cat.id ? 'active' : ''}" data-cat="${cat.id}">
-        ${cat.icon} ${cat.id}
-        <span class="link-count">${count}</span>
+      html += `<div class="sidebar-group">`;
+      html += `<div class="sidebar-platform-label">
+        <span class="platform-dot dot-${platform.id}"></span>
+        ${platform.name}
+      </div>`;
+
+      html += `<a class="sidebar-link ${activeCategory === 'platform-' + platform.id ? 'active' : ''}" data-cat="platform-${platform.id}">
+        ${platform.icon} All ${platform.name}
+        <span class="link-count">${platformCount}</span>
       </a>`;
+
+      platformCats.forEach(cat => {
+        const count = ARTIFACTS.filter(a => a.category === cat.id).length;
+        html += `<a class="sidebar-link ${activeCategory === cat.id ? 'active' : ''}" data-cat="${cat.id}">
+          ${cat.icon} ${cat.id}
+          <span class="link-count">${count}</span>
+        </a>`;
+      });
+
+      html += `</div>`;
     });
 
-    html += `</div>`;
     sidebar.innerHTML = html;
 
     sidebar.querySelectorAll(".sidebar-link").forEach(el => {
@@ -165,9 +211,28 @@ document.addEventListener("DOMContentLoaded", () => {
   // ===================== RENDER CARDS =====================
 
   function getFiltered() {
-    return ARTIFACTS.filter(a =>
-      activeCategory === "all" || a.category === activeCategory
-    );
+    if (activeCategory === "all") return ARTIFACTS;
+
+    // Platform-level filter
+    if (activeCategory.startsWith("platform-")) {
+      const platId = activeCategory.replace("platform-", "");
+      const platform = PLATFORMS.find(p => p.id === platId);
+      if (platform) return ARTIFACTS.filter(a => platform.categories.includes(a.category));
+    }
+
+    return ARTIFACTS.filter(a => a.category === activeCategory);
+  }
+
+  function platformBannerHtml(platform, count) {
+    return `
+      <div class="platform-banner platform-${platform.id}">
+        <div class="platform-banner-icon">${platform.icon}</div>
+        <div class="platform-banner-text">
+          <h2>${platform.name}</h2>
+          <p>${platform.description}</p>
+        </div>
+        <span class="platform-banner-count">${count} artifacts</span>
+      </div>`;
   }
 
   function renderCards() {
@@ -181,16 +246,45 @@ document.addEventListener("DOMContentLoaded", () => {
     let html = "";
 
     if (activeCategory === "all") {
-      CATEGORIES.forEach(cat => {
-        const catArtifacts = filtered.filter(a => a.category === cat.id);
-        if (catArtifacts.length === 0) return;
-        html += `<div class="section-header"><h2>${cat.icon} ${cat.id}</h2><p>${cat.description}</p></div>`;
-        html += `<div class="artifact-grid">`;
-        catArtifacts.forEach(a => { html += cardHtml(a); });
-        html += `</div>`;
+      // Group by platform, then by category within each platform
+      PLATFORMS.forEach(platform => {
+        const platformArtifacts = filtered.filter(a => platform.categories.includes(a.category));
+        if (platformArtifacts.length === 0) return;
+
+        html += platformBannerHtml(platform, platformArtifacts.length);
+
+        const platformCats = CATEGORIES.filter(c => platform.categories.includes(c.id));
+        platformCats.forEach(cat => {
+          const catArtifacts = platformArtifacts.filter(a => a.category === cat.id);
+          if (catArtifacts.length === 0) return;
+
+          html += `<div class="section-header"><h2>${cat.icon} ${cat.id}</h2><p>${cat.description}</p></div>`;
+          html += `<div class="artifact-grid">`;
+          catArtifacts.forEach(a => { html += cardHtml(a); });
+          html += `</div>`;
+        });
       });
+
+    } else if (activeCategory.startsWith("platform-")) {
+      const platId = activeCategory.replace("platform-", "");
+      const platform = PLATFORMS.find(p => p.id === platId);
+      if (platform) {
+        html += platformBannerHtml(platform, filtered.length);
+
+        const platformCats = CATEGORIES.filter(c => platform.categories.includes(c.id));
+        platformCats.forEach(cat => {
+          const catArtifacts = filtered.filter(a => a.category === cat.id);
+          if (catArtifacts.length === 0) return;
+          html += `<div class="section-header"><h2>${cat.icon} ${cat.id}</h2><p>${cat.description}</p></div>`;
+          html += `<div class="artifact-grid">`;
+          catArtifacts.forEach(a => { html += cardHtml(a); });
+          html += `</div>`;
+        });
+      }
+
     } else {
       const catInfo = CATEGORIES.find(c => c.id === activeCategory);
+      const platform = getPlatformForCategory(activeCategory);
       if (catInfo) {
         html += `<div class="section-header"><h2>${catInfo.icon} ${catInfo.id}</h2><p>${catInfo.description}</p></div>`;
       }
@@ -227,10 +321,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function showDetail(a) {
     const collKeys = Object.keys(a.collection);
+    const platform = getPlatformForCategory(a.category);
+    const platLabel = platform ? `<span class="detail-platform-tag platform-tag-${platform.id}">${platform.icon} ${platform.name}</span>` : "";
 
     detailPanel.innerHTML = `
       <div class="detail-header">
-        <h2>${escHtml(a.name)} <span class="category-badge ${badgeClass(a.category)}">${a.category}</span></h2>
+        <h2>${escHtml(a.name)} <span class="category-badge ${badgeClass(a.category)}">${a.category}</span> ${platLabel}</h2>
         <button class="detail-close" id="detail-close">&times;</button>
       </div>
       <div class="detail-body">

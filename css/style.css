@@ -555,6 +555,159 @@ body {
 .badge-linux        { background: var(--vp-c-yellow-soft); color: var(--vp-c-yellow); }
 .badge-macos        { background: var(--vp-c-cyan-soft); color: var(--vp-c-cyan); }
 
+/* ===================== PLATFORM BANNERS ===================== */
+
+.platform-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  margin: 32px 0 20px;
+  border-radius: 10px;
+  border: 1px solid var(--vp-c-border);
+}
+
+.platform-banner:first-child { margin-top: 0; }
+
+.platform-banner-icon {
+  font-size: 28px;
+  line-height: 1;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+}
+
+.platform-banner-text h2 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 2px;
+}
+
+.platform-banner-text p {
+  font-size: 12px;
+  margin: 0;
+}
+
+.platform-banner-count {
+  margin-left: auto;
+  font-family: var(--vp-font-mono);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+/* Windows */
+.platform-windows {
+  background: rgba(59, 130, 246, 0.06);
+  border-color: rgba(59, 130, 246, 0.2);
+}
+.platform-windows .platform-banner-icon {
+  background: rgba(59, 130, 246, 0.12);
+  color: var(--vp-c-blue);
+}
+.platform-windows .platform-banner-text h2 { color: var(--vp-c-blue); }
+.platform-windows .platform-banner-text p  { color: rgba(59, 130, 246, 0.6); }
+.platform-windows .platform-banner-count {
+  background: rgba(59, 130, 246, 0.12);
+  color: var(--vp-c-blue);
+}
+
+/* Linux */
+.platform-linux {
+  background: rgba(231, 199, 65, 0.06);
+  border-color: rgba(231, 199, 65, 0.2);
+}
+.platform-linux .platform-banner-icon {
+  background: rgba(231, 199, 65, 0.12);
+  color: var(--vp-c-yellow);
+}
+.platform-linux .platform-banner-text h2 { color: var(--vp-c-yellow); }
+.platform-linux .platform-banner-text p  { color: rgba(231, 199, 65, 0.6); }
+.platform-linux .platform-banner-count {
+  background: rgba(231, 199, 65, 0.12);
+  color: var(--vp-c-yellow);
+}
+
+/* macOS */
+.platform-macos {
+  background: rgba(34, 211, 238, 0.06);
+  border-color: rgba(34, 211, 238, 0.2);
+}
+.platform-macos .platform-banner-icon {
+  background: rgba(34, 211, 238, 0.12);
+  color: var(--vp-c-cyan);
+}
+.platform-macos .platform-banner-text h2 { color: var(--vp-c-cyan); }
+.platform-macos .platform-banner-text p  { color: rgba(34, 211, 238, 0.6); }
+.platform-macos .platform-banner-count {
+  background: rgba(34, 211, 238, 0.12);
+  color: var(--vp-c-cyan);
+}
+
+/* ===================== SIDEBAR PLATFORM GROUPS ===================== */
+
+.sidebar-platform-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--vp-c-text-3);
+  padding: 12px 12px 6px;
+  margin-top: 4px;
+}
+
+.sidebar-platform-label .platform-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sidebar-platform-label .dot-windows { background: var(--vp-c-blue); }
+.sidebar-platform-label .dot-linux   { background: var(--vp-c-yellow); }
+.sidebar-platform-label .dot-macos   { background: var(--vp-c-cyan); }
+
+.sidebar-separator {
+  height: 1px;
+  background: var(--vp-c-border);
+  margin: 8px 12px;
+}
+
+/* ===================== DETAIL PLATFORM TAG ===================== */
+
+.detail-platform-tag {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.platform-tag-windows {
+  background: rgba(59, 130, 246, 0.12);
+  color: var(--vp-c-blue);
+}
+
+.platform-tag-linux {
+  background: rgba(231, 199, 65, 0.12);
+  color: var(--vp-c-yellow);
+}
+
+.platform-tag-macos {
+  background: rgba(34, 211, 238, 0.12);
+  color: var(--vp-c-cyan);
+}
+
 /* ===================== DETAIL OVERLAY ===================== */
 
 .detail-overlay {

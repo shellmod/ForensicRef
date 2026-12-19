@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ForensicRef - Windows Forensic Artifacts Reference</title>
-  <meta name="description" content="Interactive reference guide for Windows forensic artifacts. Search artifacts, view collection commands, and explore MITRE ATT&CK mappings.">
+  <title>ForensicRef - Multi-Platform Forensic Artifacts Reference</title>
+  <meta name="description" content="Interactive reference guide for Windows, Linux & macOS forensic artifacts. Search artifacts, view collection commands, and explore MITRE ATT&CK mappings.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
@@ -62,11 +62,12 @@
         <!-- Hero (home view) -->
         <div class="home-hero" id="home-hero">
           <h1 class="hero-title">ForensicRef</h1>
-          <p class="hero-subtitle">Interactive reference for Windows forensic artifacts.<br>Browse by category, search by path or tool, get collection commands.</p>
+          <p class="hero-subtitle">Multi-platform forensic artifacts reference.<br>Browse by OS, search by path or tool, get collection commands.</p>
           <div class="hero-badges">
             <span class="hero-badge"><strong id="hero-total">0</strong> artifacts</span>
-            <span class="hero-badge"><strong id="hero-categories">0</strong> categories</span>
-            <span class="hero-badge"><strong id="hero-tools">0</strong> tools</span>
+            <span class="hero-badge" style="border-color: rgba(59,130,246,0.3)">&#x1FA9F; <strong id="hero-windows">0</strong> Windows</span>
+            <span class="hero-badge" style="border-color: rgba(231,199,65,0.3)">&#x1F427; <strong id="hero-linux">0</strong> Linux</span>
+            <span class="hero-badge" style="border-color: rgba(34,211,238,0.3)">&#x1F34E; <strong id="hero-macos">0</strong> macOS</span>
             <span class="hero-badge"><strong id="hero-mitre">0</strong> MITRE techniques</span>
           </div>
           <div class="hero-actions">
@@ -98,15 +99,19 @@
   <script src="js/data.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
-      const allTools = new Set();
       const allMitre = new Set();
+      const winCats = ["Execution", "File System", "Registry", "Event Logs", "Network", "User Activity", "Persistence"];
+      let winCount = 0, linuxCount = 0, macCount = 0;
       ARTIFACTS.forEach(a => {
-        a.tools.forEach(t => allTools.add(t));
         a.mitre.forEach(m => allMitre.add(m));
+        if (winCats.includes(a.category)) winCount++;
+        else if (a.category === "Linux") linuxCount++;
+        else if (a.category === "macOS") macCount++;
       });
       document.getElementById("hero-total").textContent = ARTIFACTS.length;
-      document.getElementById("hero-categories").textContent = CATEGORIES.length;
-      document.getElementById("hero-tools").textContent = allTools.size;
+      document.getElementById("hero-windows").textContent = winCount;
+      document.getElementById("hero-linux").textContent = linuxCount;
+      document.getElementById("hero-macos").textContent = macCount;
       document.getElementById("hero-mitre").textContent = allMitre.size;
     });
 
