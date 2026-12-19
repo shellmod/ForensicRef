@@ -1,51 +1,152 @@
 document.addEventListener("DOMContentLoaded", () => {
   const sidebar     = document.getElementById("sidebar");
   const mainContent = document.getElementById("main-content");
-  const searchInput = document.getElementById("search");
+  const homeHero    = document.getElementById("home-hero");
   const overlay     = document.getElementById("detail-overlay");
   const detailPanel = document.getElementById("detail-panel");
-  const statTotal   = document.getElementById("stat-total");
-  const statCat     = document.getElementById("stat-categories");
-  const statMitre   = document.getElementById("stat-mitre");
+
+  // Search elements
+  const searchOverlay = document.getElementById("search-overlay");
+  const searchInput   = document.getElementById("search-input");
+  const searchResults = document.getElementById("search-results");
+  const navSearchBtn  = document.getElementById("nav-search-btn");
 
   let activeCategory = "all";
-  let searchQuery    = "";
 
-  // Stats
-  const allMitre = new Set();
-  ARTIFACTS.forEach(a => a.mitre.forEach(m => allMitre.add(m)));
-  statTotal.textContent = ARTIFACTS.length;
-  statCat.textContent   = CATEGORIES.length;
-  statMitre.textContent = allMitre.size;
+  // ===================== THEME TOGGLE =====================
 
-  // Build sidebar
-  function buildSidebar() {
-    let html = `<h3>Categories</h3>`;
-    html += `<div class="sidebar-item ${activeCategory === 'all' ? 'active' : ''}" data-cat="all">
-      <span>\u2302</span> All Artifacts
-      <span class="count">${ARTIFACTS.length}</span>
-    </div>`;
+  const themeToggle = document.getElementById("theme-toggle");
+  const saved = localStorage.getItem("vp-theme");
+  if (saved) document.documentElement.setAttribute("data-theme", saved);
 
-    CATEGORIES.forEach(cat => {
-      const count = ARTIFACTS.filter(a => a.category === cat.id).length;
-      html += `<div class="sidebar-item ${activeCategory === cat.id ? 'active' : ''}" data-cat="${cat.id}">
-        <span>${cat.icon}</span> ${cat.id}
-        <span class="count">${count}</span>
-      </div>`;
-    });
+  themeToggle.addEventListener("click", () => {
+    const current = document.documentElement.getAttribute("data-theme");
+    const next = current === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("vp-theme", next);
+  });
 
-    sidebar.innerHTML = html;
+  // ===================== SEARCH MODAL =====================
 
-    sidebar.querySelectorAll(".sidebar-item").forEach(el => {
+  function openSearch() {
+    searchOverlay.classList.add("active");
+    searchInput.value = "";
+    searchInput.focus();
+    renderSearchResults("");
+  }
+
+  function closeSearch() {
+    searchOverlay.classList.remove("active");
+    searchInput.value = "";
+  }
+
+  navSearchBtn.addEventListener("click", openSearch);
+
+  searchOverlay.addEventListener("click", (e) => {
+    if (e.target === searchOverlay) closeSearch();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && !searchOverlay.classList.contains("active") &&
+        document.activeElement.tagName !== "INPUT") {
+      e.preventDefault();
+      openSearch();
+    }
+    if (e.key === "Escape") {
+      if (searchOverlay.classList.contains("active")) closeSearch();
+      else closeDetail();
+    }
+    // Ctrl+K or Cmd+K
+    if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+      e.preventDefault();
+      openSearch();
+    }
+  });
+
+  searchInput.addEventListener("input", () => {
+    renderSearchResults(searchInput.value.trim());
+  });
+
+  function renderSearchResults(q) {
+    if (!q) {
+      searchResults.innerHTML = `<div class="search-no-results">Type to search artifacts, paths, tools...</div>`;
+      return;
+    }
+
+    const ql = q.toLowerCase();
+    const matches = ARTIFACTS.filter(a =>
+      a.name.toLowerCase().includes(ql) ||
+      a.description.toLowerCase().includes(ql) ||
+      a.category.toLowerCase().includes(ql) ||
+      a.paths.some(p => p.toLowerCase().includes(ql)) ||
+      a.tools.some(t => t.toLowerCase().includes(ql)) ||
+      a.evidence.some(e => e.toLowerCase().includes(ql)) ||
+      a.questions.some(qu => qu.toLowerCase().includes(ql)) ||
+      a.mitre.some(m => m.toLowerCase().includes(ql))
+    );
+
+    if (matches.length === 0) {
+      searchResults.innerHTML = `<div class="search-no-results">No results for "${escHtml(q)}"</div>`;
+      return;
+    }
+
+    searchResults.innerHTML = matches.map(a => `
+      <div class="search-result-item" data-id="${a.id}">
+        <span class="sr-cat">${a.category}</span>
+        <span class="sr-name">${escHtml(a.name)}</span>
+      </div>
+    `).join("");
+
+    searchResults.querySelectorAll(".search-result-item").forEach(el => {
       el.addEventListener("click", () => {
-        activeCategory = el.dataset.cat;
-        buildSidebar();
-        renderCards();
+        const artifact = ARTIFACTS.find(a => a.id === el.dataset.id);
+        if (artifact) {
+          closeSearch();
+          showDetail(artifact);
+        }
       });
     });
   }
 
-  // Badge class for category
+  // ===================== SIDEBAR =====================
+
+  function buildSidebar() {
+    let html = `<div class="sidebar-group">
+      <div class="sidebar-group-title">Navigation</div>
+      <a class="sidebar-link ${activeCategory === 'all' ? 'active' : ''}" data-cat="all">
+        All Artifacts
+        <span class="link-count">${ARTIFACTS.length}</span>
+      </a>
+    </div>`;
+
+    html += `<div class="sidebar-group">
+      <div class="sidebar-group-title">Categories</div>`;
+
+    CATEGORIES.forEach(cat => {
+      const count = ARTIFACTS.filter(a => a.category === cat.id).length;
+      html += `<a class="sidebar-link ${activeCategory === cat.id ? 'active' : ''}" data-cat="${cat.id}">
+        ${cat.icon} ${cat.id}
+        <span class="link-count">${count}</span>
+      </a>`;
+    });
+
+    html += `</div>`;
+    sidebar.innerHTML = html;
+
+    sidebar.querySelectorAll(".sidebar-link").forEach(el => {
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        activeCategory = el.dataset.cat;
+        homeHero.style.display = "none";
+        buildSidebar();
+        renderCards();
+        window.scrollTo(0, 0);
+      });
+    });
+  }
+
+  // ===================== BADGE CLASS =====================
+
   function badgeClass(cat) {
     const map = {
       "Execution": "badge-execution",
@@ -59,68 +160,37 @@ document.addEventListener("DOMContentLoaded", () => {
     return map[cat] || "";
   }
 
-  // Filter artifacts
+  // ===================== RENDER CARDS =====================
+
   function getFiltered() {
-    return ARTIFACTS.filter(a => {
-      const matchCat = activeCategory === "all" || a.category === activeCategory;
-      if (!searchQuery) return matchCat;
-
-      const q = searchQuery.toLowerCase();
-      const matchSearch =
-        a.name.toLowerCase().includes(q) ||
-        a.description.toLowerCase().includes(q) ||
-        a.category.toLowerCase().includes(q) ||
-        a.paths.some(p => p.toLowerCase().includes(q)) ||
-        a.tools.some(t => t.toLowerCase().includes(q)) ||
-        a.evidence.some(e => e.toLowerCase().includes(q)) ||
-        a.questions.some(qu => qu.toLowerCase().includes(q)) ||
-        a.mitre.some(m => m.toLowerCase().includes(q));
-
-      return matchCat && matchSearch;
-    });
+    return ARTIFACTS.filter(a =>
+      activeCategory === "all" || a.category === activeCategory
+    );
   }
 
-  // Render artifact cards
   function renderCards() {
     const filtered = getFiltered();
 
     if (filtered.length === 0) {
-      mainContent.innerHTML = `
-        <div class="no-results">
-          <h3>No artifacts found</h3>
-          <p>Try a different search or category</p>
-        </div>`;
+      mainContent.innerHTML = `<div class="no-results"><h3>No artifacts found</h3></div>`;
       return;
     }
 
-    // Group by category if showing all
     let html = "";
 
-    if (activeCategory === "all" && !searchQuery) {
+    if (activeCategory === "all") {
       CATEGORIES.forEach(cat => {
         const catArtifacts = filtered.filter(a => a.category === cat.id);
         if (catArtifacts.length === 0) return;
-
-        html += `<div class="section-header">
-          <h2>${cat.icon} ${cat.id}</h2>
-          <p>${cat.description}</p>
-        </div>`;
+        html += `<div class="section-header"><h2>${cat.icon} ${cat.id}</h2><p>${cat.description}</p></div>`;
         html += `<div class="artifact-grid">`;
         catArtifacts.forEach(a => { html += cardHtml(a); });
-        html += `</div><br>`;
+        html += `</div>`;
       });
     } else {
       const catInfo = CATEGORIES.find(c => c.id === activeCategory);
       if (catInfo) {
-        html += `<div class="section-header">
-          <h2>${catInfo.icon} ${catInfo.id}</h2>
-          <p>${catInfo.description}</p>
-        </div>`;
-      } else if (searchQuery) {
-        html += `<div class="section-header">
-          <h2>Search results</h2>
-          <p>${filtered.length} artifact${filtered.length > 1 ? 's' : ''} found for "${searchQuery}"</p>
-        </div>`;
+        html += `<div class="section-header"><h2>${catInfo.icon} ${catInfo.id}</h2><p>${catInfo.description}</p></div>`;
       }
       html += `<div class="artifact-grid">`;
       filtered.forEach(a => { html += cardHtml(a); });
@@ -129,7 +199,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     mainContent.innerHTML = html;
 
-    // Attach click handlers
     mainContent.querySelectorAll(".artifact-card").forEach(el => {
       el.addEventListener("click", () => {
         const artifact = ARTIFACTS.find(a => a.id === el.dataset.id);
@@ -142,30 +211,31 @@ document.addEventListener("DOMContentLoaded", () => {
     return `
       <div class="artifact-card" data-id="${a.id}">
         <div class="artifact-card-header">
-          <h3>${a.name}</h3>
+          <h3>${escHtml(a.name)}</h3>
           <span class="category-badge ${badgeClass(a.category)}">${a.category}</span>
         </div>
-        <p>${a.description}</p>
+        <p>${escHtml(a.description)}</p>
         <div class="paths">
-          ${a.paths.slice(0, 2).map(p => `<span class="path-tag">${escHtml(p)}</span>`).join("")}
+          ${a.paths.slice(0, 1).map(p => `<span class="path-tag">${escHtml(p)}</span>`).join("")}
         </div>
       </div>`;
   }
 
-  // Show artifact detail
+  // ===================== DETAIL VIEW =====================
+
   function showDetail(a) {
     const collKeys = Object.keys(a.collection);
 
     detailPanel.innerHTML = `
       <div class="detail-header">
-        <h2>${a.name} <span class="category-badge ${badgeClass(a.category)}">${a.category}</span></h2>
+        <h2>${escHtml(a.name)} <span class="category-badge ${badgeClass(a.category)}">${a.category}</span></h2>
         <button class="detail-close" id="detail-close">&times;</button>
       </div>
       <div class="detail-body">
 
         <div class="detail-section">
           <h4>Description</h4>
-          <p>${a.description}</p>
+          <p>${escHtml(a.description)}</p>
         </div>
 
         <div class="detail-section">
@@ -177,7 +247,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         <div class="detail-section">
           <h4>Format</h4>
-          <p>${a.format}</p>
+          <p>${escHtml(a.format)}</p>
         </div>
 
         <div class="detail-section">
@@ -227,10 +297,8 @@ document.addEventListener("DOMContentLoaded", () => {
     overlay.classList.add("active");
     document.body.style.overflow = "hidden";
 
-    // Close button
     document.getElementById("detail-close").addEventListener("click", closeDetail);
 
-    // Code tabs
     detailPanel.querySelectorAll(".code-tab").forEach(tab => {
       tab.addEventListener("click", () => {
         detailPanel.querySelectorAll(".code-tab").forEach(t => t.classList.remove("active"));
@@ -246,29 +314,11 @@ document.addEventListener("DOMContentLoaded", () => {
     document.body.style.overflow = "";
   }
 
-  // Close on overlay click
   overlay.addEventListener("click", (e) => {
     if (e.target === overlay) closeDetail();
   });
 
-  // Close on Escape
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeDetail();
-  });
-
-  // Search
-  searchInput.addEventListener("input", (e) => {
-    searchQuery = e.target.value.trim();
-    renderCards();
-  });
-
-  // Keyboard shortcut: / to focus search
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "/" && document.activeElement !== searchInput) {
-      e.preventDefault();
-      searchInput.focus();
-    }
-  });
+  // ===================== UTILS =====================
 
   function escHtml(str) {
     const div = document.createElement("div");
@@ -276,7 +326,8 @@ document.addEventListener("DOMContentLoaded", () => {
     return div.innerHTML;
   }
 
-  // Init
+  // ===================== INIT =====================
+
   buildSidebar();
   renderCards();
 });
