@@ -140,4 +140,3 @@ Edit `js/data.js` and add an entry to the `ARTIFACTS` array:
 - [Eric Zimmerman](https://ericzimmerman.github.io/) - KAPE, MFTECmd, EvtxECmd, and many forensic tools
 - [SANS DFIR](https://www.sans.org/digital-forensics-incident-response/) - Forensic methodology
 - [MITRE ATT&CK](https://attack.mitre.org/) - Technique framework
-- [thehacker.recipes](https://www.thehacker.recipes/) - Design inspiration
