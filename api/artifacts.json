@@ -1,10 +1,12 @@
 {
   "info": {
     "name": "ForensicRef",
-    "version": "3.0",
-    "description": "Windows, Linux & macOS forensic artifacts reference with playbooks",
-    "artifact_count": 69,
-    "playbook_count": 12,
+    "version": "4.0",
+    "description": "Windows, Linux & macOS forensic artifacts reference with playbooks, guides, correlations",
+    "artifact_count": 75,
+    "playbook_count": 17,
+    "guide_count": 4,
+    "correlation_count": 8,
     "categories": [
       "Execution",
       "File System",
@@ -16,7 +18,7 @@
       "Linux",
       "macOS"
     ],
-    "generated": "2026-12-19T17:02:26.903Z"
+    "generated": "2026-12-19T17:13:42.897Z"
   },
   "categories": [
     {
@@ -2855,6 +2857,259 @@
         "Were keychain credentials dumped by an attacker?"
       ],
       "notes": "The login keychain is unlocked when the user logs in. 'security dump-keychain -d' requires the keychain password or user interaction. chainbreaker can extract entries from an unlocked keychain or with the master key. Local Items keychain requires the user's password."
+    },
+    {
+      "id": "wer-logs",
+      "name": "Windows Error Reporting (WER)",
+      "category": "Event Logs",
+      "description": "WER captures crash reports and application fault data. Crash dumps from exploited applications or malware contain process memory at the time of the crash, potentially including injected code, decrypted payloads, and stack traces.",
+      "paths": [
+        "C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportArchive\\*",
+        "C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue\\*",
+        "C:\\Users\\<user>\\AppData\\Local\\Microsoft\\Windows\\WER\\ReportArchive\\*",
+        "C:\\Users\\<user>\\AppData\\Local\\CrashDumps\\*.dmp"
+      ],
+      "format": "WER report metadata (INI) + Minidump/Fulldump (.dmp)",
+      "tools": [
+        "WinDbg",
+        "WER Report Viewer",
+        "Volatility (minidump)",
+        "strings"
+      ],
+      "evidence": [
+        "Crashing process name and path",
+        "Exception code and faulting module",
+        "Process memory at crash time (minidump)",
+        "Application version and loaded modules",
+        "Crash timestamp and frequency"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target WER",
+        "powershell": "Copy-Item 'C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportArchive\\*' -Destination .\\collected\\WER\\ -Recurse",
+        "cmd": "xcopy C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportArchive .\\collected\\WER /s /e"
+      },
+      "mitre": [
+        "T1203",
+        "T1055"
+      ],
+      "questions": [
+        "Did an exploited application crash?",
+        "Can injected code be recovered from crash dumps?",
+        "What module caused the crash (exploitation indicator)?",
+        "Are there repeated crashes suggesting exploitation attempts?"
+      ],
+      "notes": "WER crash dumps may contain decrypted malware payloads, injected shellcode, or credentials that were in process memory. Report.wer files in ReportArchive contain metadata including the faulting module and exception code."
+    },
+    {
+      "id": "etw-traces",
+      "name": "ETW Traces",
+      "category": "Event Logs",
+      "description": "Event Tracing for Windows (ETW) is a high-performance kernel-level tracing facility. ETW traces capture detailed system events including network activity, file I/O, process creation, and registry access with nanosecond precision.",
+      "paths": [
+        "C:\\Windows\\System32\\LogFiles\\WMI\\*.etl",
+        "C:\\Windows\\System32\\WDI\\LogFiles\\*.etl",
+        "C:\\ProgramData\\Microsoft\\Diagnosis\\ETLLogs\\*"
+      ],
+      "format": "Binary (ETL - Event Trace Log)",
+      "tools": [
+        "xperf",
+        "tracerpt",
+        "ETL Parser",
+        "SilkETW",
+        "EtwExplorer"
+      ],
+      "evidence": [
+        "Network connections with timestamps",
+        "DNS query resolution details",
+        "Process creation with command lines",
+        "File and registry operations",
+        "Threat Intelligence provider events",
+        "AMSI events (script content)"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target ETW",
+        "powershell": "Copy-Item 'C:\\Windows\\System32\\LogFiles\\WMI\\*.etl' -Destination .\\collected\\ETW\\",
+        "cmd": "xcopy C:\\Windows\\System32\\LogFiles\\WMI\\*.etl .\\collected\\ETW\\"
+      },
+      "mitre": [
+        "T1562.006"
+      ],
+      "questions": [
+        "What network connections were made?",
+        "What DNS queries were resolved?",
+        "Were ETW providers tampered with (evasion)?",
+        "Can process activity be reconstructed from ETW?"
+      ],
+      "notes": "Attackers may patch ETW to evade detection (T1562.006). Check for EtwEventWrite patches in ntdll.dll. SilkETW can be used to consume ETW events in real-time for threat detection."
+    },
+    {
+      "id": "applocker-logs",
+      "name": "AppLocker Logs",
+      "category": "Event Logs",
+      "description": "AppLocker application control logs record allowed and blocked application executions. Provides evidence of which executables, scripts, DLLs, and packaged apps were permitted or denied on the system.",
+      "paths": [
+        "C:\\Windows\\System32\\winevt\\Logs\\Microsoft-Windows-AppLocker%4EXE and DLL.evtx",
+        "C:\\Windows\\System32\\winevt\\Logs\\Microsoft-Windows-AppLocker%4MSI and Script.evtx",
+        "C:\\Windows\\System32\\winevt\\Logs\\Microsoft-Windows-AppLocker%4Packaged app-Deployment.evtx"
+      ],
+      "format": "EVTX (Event Log)",
+      "tools": [
+        "Event Viewer",
+        "Get-AppLockerPolicy",
+        "EvtxExplorer"
+      ],
+      "evidence": [
+        "Allowed executable runs (Event 8002)",
+        "Blocked executable attempts (Event 8004)",
+        "Script execution allows/blocks",
+        "DLL loading events",
+        "Policy audit and enforcement mode"
+      ],
+      "collection": {
+        "kape": "kape --tsource C: --tdest .\\output --target AppLocker",
+        "powershell": "Get-WinEvent -LogName 'Microsoft-Windows-AppLocker/EXE and DLL' -MaxEvents 100 | Format-List *",
+        "cmd": "wevtutil epl \"Microsoft-Windows-AppLocker/EXE and DLL\" .\\collected\\AppLocker_ExeDll.evtx"
+      },
+      "mitre": [
+        "T1218",
+        "T1059"
+      ],
+      "questions": [
+        "Were unauthorized applications blocked?",
+        "Were LOLBins used to bypass AppLocker?",
+        "Is AppLocker in audit or enforcement mode?",
+        "What scripts were allowed or denied?"
+      ],
+      "notes": "Event 8002 = allowed, 8003 = would have been blocked (audit mode), 8004 = blocked. AppLocker can be bypassed via LOLBins (mshta, regsvr32, rundll32) unless rules are comprehensive. Check if AppLocker is in Audit vs Enforce mode."
+    },
+    {
+      "id": "selinux-apparmor",
+      "name": "SELinux / AppArmor Logs",
+      "category": "Linux",
+      "description": "Mandatory Access Control (MAC) frameworks that restrict process capabilities beyond traditional Unix permissions. Denial logs reveal processes attempting unauthorized operations, often indicating exploitation or misconfiguration.",
+      "paths": [
+        "/var/log/audit/audit.log (SELinux denials via auditd)",
+        "/var/log/syslog (AppArmor denials)",
+        "/var/log/kern.log (AppArmor denials)",
+        "/etc/selinux/config",
+        "/etc/apparmor.d/*"
+      ],
+      "format": "Syslog text / audit log key-value format",
+      "tools": [
+        "ausearch -m avc",
+        "sealert",
+        "aa-status",
+        "aa-logprof",
+        "audit2why"
+      ],
+      "evidence": [
+        "Access denials (AVC messages for SELinux)",
+        "AppArmor DENIED operations",
+        "Process context and target resource",
+        "Policy mode (enforcing/permissive/complain)",
+        "Profile violations by application"
+      ],
+      "collection": {
+        "kape": "N/A (Linux artifact)",
+        "powershell": "N/A",
+        "cmd": "ausearch -m avc > ./collected/selinux_denials.txt 2>/dev/null; grep -i apparmor /var/log/syslog > ./collected/apparmor.txt 2>/dev/null; sestatus > ./collected/selinux_status.txt 2>/dev/null; aa-status > ./collected/apparmor_status.txt 2>/dev/null"
+      },
+      "mitre": [
+        "T1562.001",
+        "T1068"
+      ],
+      "questions": [
+        "Were there access denials indicating exploitation?",
+        "Was SELinux/AppArmor disabled or set to permissive?",
+        "What processes violated security policies?",
+        "Were MAC policies modified by an attacker?"
+      ],
+      "notes": "Check for 'setenforce 0' in bash history (disabling SELinux). AppArmor profiles in /etc/apparmor.d/ can be set to 'complain' mode (log but don't block). Both frameworks being disabled is a strong post-exploitation indicator."
+    },
+    {
+      "id": "macos-launchctl",
+      "name": "launchctl Jobs",
+      "category": "macOS",
+      "description": "launchctl manages LaunchAgents and LaunchDaemons at runtime. Analyzing loaded jobs reveals active persistence mechanisms, their configuration, and runtime state. launchctl can also show dynamically registered services not visible on disk.",
+      "paths": [
+        "launchctl list (runtime state)",
+        "/Library/LaunchAgents/*.plist",
+        "/Library/LaunchDaemons/*.plist",
+        "~/Library/LaunchAgents/*.plist",
+        "/System/Library/LaunchDaemons/*.plist"
+      ],
+      "format": "Runtime service listing + plist files",
+      "tools": [
+        "launchctl",
+        "plutil",
+        "KnockKnock (Objective-See)",
+        "PersistenceSniper"
+      ],
+      "evidence": [
+        "Currently loaded jobs and their PID",
+        "Job labels and program paths",
+        "Exit status codes (last run result)",
+        "Dynamically registered services (not on disk)",
+        "Disabled/overridden jobs"
+      ],
+      "collection": {
+        "kape": "N/A (macOS artifact)",
+        "powershell": "N/A",
+        "cmd": "launchctl list > ./collected/launchctl_list.txt && launchctl dumpstate > ./collected/launchctl_state.txt 2>&1"
+      },
+      "mitre": [
+        "T1543.001",
+        "T1543.004"
+      ],
+      "questions": [
+        "What jobs are currently loaded?",
+        "Are there suspicious labels or program paths?",
+        "Are there dynamically registered services not on disk?",
+        "What is the exit status of suspicious jobs?"
+      ],
+      "notes": "launchctl dumpstate provides comprehensive service information. Compare loaded jobs against files on disk to find dynamically registered services. KnockKnock from Objective-See scans all persistence locations automatically."
+    },
+    {
+      "id": "macos-mrt",
+      "name": "MRT / XProtect Logs",
+      "category": "macOS",
+      "description": "Malware Removal Tool (MRT) and XProtect are Apple's built-in malware protection. XProtect scans downloaded files, while MRT periodically scans for and removes known malware. Logs reveal detection and remediation events.",
+      "paths": [
+        "/var/log/system.log (MRT entries)",
+        "/Library/Apple/System/Library/CoreServices/XProtect.bundle/",
+        "/Library/Apple/System/Library/CoreServices/MRT.app/",
+        "~/Library/Logs/DiagnosticReports/MRT_*.diag"
+      ],
+      "format": "System log entries + diagnostic reports",
+      "tools": [
+        "log show --predicate",
+        "Console.app",
+        "spctl",
+        "syspolicyd"
+      ],
+      "evidence": [
+        "Malware detections by XProtect",
+        "MRT scan and remediation events",
+        "XProtect signature version and updates",
+        "Gatekeeper assessments (allowed/blocked apps)",
+        "Notarization check results"
+      ],
+      "collection": {
+        "kape": "N/A (macOS artifact)",
+        "powershell": "N/A",
+        "cmd": "log show --predicate 'subsystem == \"com.apple.xprotect\"' --last 30d > ./collected/xprotect.txt && spctl --assess --verbose <app_path>"
+      },
+      "mitre": [
+        "T1562.001",
+        "T1553.001"
+      ],
+      "questions": [
+        "Were malware detections logged by XProtect?",
+        "Did MRT remove any malware?",
+        "Were Gatekeeper checks bypassed?",
+        "Is XProtect up to date with latest signatures?"
+      ],
+      "notes": "XProtect YARA rules are in XProtect.bundle/Contents/Resources/XProtect.yara. Check for apps with quarantine attributes removed (xattr -d com.apple.quarantine). spctl --assess checks Gatekeeper status for an app."
     }
   ],
   "playbooks": [
@@ -3848,6 +4103,553 @@
         "T1059",
         "T1197",
         "T1574.002"
+      ]
+    },
+    {
+      "id": "cryptomining",
+      "name": "Cryptomining Detection",
+      "icon": "⛏️",
+      "description": "Detect unauthorized cryptocurrency mining: identify mining processes, pool connections, resource abuse, and persistence mechanisms used by cryptominers.",
+      "steps": [
+        {
+          "title": "Identify high CPU/GPU processes",
+          "artifacts": [
+            "srum",
+            "prefetch",
+            "bam-dam",
+            "sysmon-events"
+          ],
+          "description": "SRUM tracks CPU/network per application. Look for sustained high CPU from unknown processes."
+        },
+        {
+          "title": "Check for mining pool connections",
+          "artifacts": [
+            "firewall-logs",
+            "dns-cache",
+            "sysmon-events"
+          ],
+          "description": "DNS queries and connections to known mining pools (pool.minexmr.com, nanopool.org, etc.)."
+        },
+        {
+          "title": "Analyze mining software execution",
+          "artifacts": [
+            "prefetch",
+            "amcache",
+            "shimcache",
+            "auditd-logs"
+          ],
+          "description": "Look for xmrig, ccminer, cgminer, NBMiner, or renamed mining binaries."
+        },
+        {
+          "title": "Check for containerized miners",
+          "artifacts": [
+            "docker-logs",
+            "syslog"
+          ],
+          "description": "Docker containers running mining images, unauthorized container creation."
+        },
+        {
+          "title": "Review persistence mechanisms",
+          "artifacts": [
+            "scheduled-tasks",
+            "crontab",
+            "services",
+            "linux-persistence"
+          ],
+          "description": "Mining persistence via scheduled tasks, cron jobs, or systemd services."
+        },
+        {
+          "title": "Check for browser-based mining",
+          "artifacts": [
+            "browser-history",
+            "sysmon-events",
+            "dns-cache"
+          ],
+          "description": "WebSocket connections to mining proxies, Coinhive-style browser miners."
+        }
+      ],
+      "mitre": [
+        "T1496",
+        "T1053",
+        "T1543"
+      ]
+    },
+    {
+      "id": "dc-compromise",
+      "name": "Domain Controller Compromise",
+      "icon": "🏦",
+      "description": "Investigate compromise of Active Directory domain controllers: DCSync, NTDS.dit theft, Golden/Silver ticket attacks, and AD persistence mechanisms.",
+      "steps": [
+        {
+          "title": "Check for DCSync activity",
+          "artifacts": [
+            "security-events"
+          ],
+          "description": "Event ID 4662: replication rights (DS-Replication-Get-Changes) used by non-DC accounts."
+        },
+        {
+          "title": "Analyze NTDS.dit access",
+          "artifacts": [
+            "security-events",
+            "usn-journal",
+            "volume-shadow-copies"
+          ],
+          "description": "Shadow copy creation targeting NTDS.dit, ntdsutil usage, volume shadow copy of System32."
+        },
+        {
+          "title": "Check for Golden/Silver tickets",
+          "artifacts": [
+            "security-events"
+          ],
+          "description": "Event 4769 with unusual encryption types, TGT requests for non-existent accounts."
+        },
+        {
+          "title": "Review Group Policy modifications",
+          "artifacts": [
+            "group-policy-logs",
+            "usn-journal"
+          ],
+          "description": "Unauthorized GPO changes for mass deployment of malware or credential harvesting."
+        },
+        {
+          "title": "Analyze AdminSDHolder tampering",
+          "artifacts": [
+            "security-events",
+            "system-hive"
+          ],
+          "description": "ACL changes on AdminSDHolder, granting persistence via SDProp propagation."
+        },
+        {
+          "title": "Check DCShadow indicators",
+          "artifacts": [
+            "security-events",
+            "sysmon-events",
+            "dns-cache"
+          ],
+          "description": "Rogue DC registration, SPN registration for directory replication services."
+        },
+        {
+          "title": "Review Skeleton Key / SSP",
+          "artifacts": [
+            "security-events",
+            "sysmon-events",
+            "system-hive"
+          ],
+          "description": "DLL loaded into LSASS for master password, Security Package registry modifications."
+        }
+      ],
+      "mitre": [
+        "T1003.006",
+        "T1558.001",
+        "T1484.001",
+        "T1207"
+      ]
+    },
+    {
+      "id": "cloud-takeover",
+      "name": "Cloud Account Takeover",
+      "icon": "☁️",
+      "description": "Investigate cloud account compromise: OAuth token theft, unauthorized API access, cloud resource abuse, and cloud-to-on-premises pivoting.",
+      "steps": [
+        {
+          "title": "Identify initial access method",
+          "artifacts": [
+            "browser-history",
+            "security-events",
+            "auth-log"
+          ],
+          "description": "Phishing, token theft, password spray, or compromised SSO. Check login sources and IPs."
+        },
+        {
+          "title": "Review OAuth/token activity",
+          "artifacts": [
+            "security-events",
+            "browser-history"
+          ],
+          "description": "Illicit consent grants, OAuth app registrations, token refresh anomalies."
+        },
+        {
+          "title": "Check cloud API access",
+          "artifacts": [
+            "sysmon-events",
+            "dns-cache",
+            "firewall-logs"
+          ],
+          "description": "Azure/AWS/GCP API calls, CLI tool usage (az, aws, gcloud), SDK connections."
+        },
+        {
+          "title": "Analyze email/data access",
+          "artifacts": [
+            "browser-history",
+            "dns-cache",
+            "srum"
+          ],
+          "description": "Email forwarding rules, mailbox exports, SharePoint/OneDrive bulk downloads."
+        },
+        {
+          "title": "Check cloud resource abuse",
+          "artifacts": [
+            "dns-cache",
+            "firewall-logs"
+          ],
+          "description": "New VMs for cryptomining, storage accounts for staging, functions for C2."
+        },
+        {
+          "title": "Review on-premises pivoting",
+          "artifacts": [
+            "security-events",
+            "auth-log",
+            "rdp-events"
+          ],
+          "description": "Azure AD Connect abuse, cloud-to-on-prem lateral movement via tokens."
+        }
+      ],
+      "mitre": [
+        "T1078.004",
+        "T1550.001",
+        "T1098.003"
+      ]
+    },
+    {
+      "id": "rootkit",
+      "name": "Rootkit Investigation",
+      "icon": "🐛",
+      "description": "Detect and investigate rootkits: kernel-level hooks, hidden processes/files, bootkit indicators, and driver-based persistence.",
+      "steps": [
+        {
+          "title": "Check for hidden processes",
+          "artifacts": [
+            "sysmon-events",
+            "etw-traces",
+            "auditd-logs"
+          ],
+          "description": "Compare process listings from different sources. Cross-reference with /proc (Linux) or PsActiveProcessHead (Windows)."
+        },
+        {
+          "title": "Analyze loaded drivers/modules",
+          "artifacts": [
+            "system-hive",
+            "sysmon-events",
+            "syslog"
+          ],
+          "description": "Unsigned kernel drivers, recently loaded modules, suspicious driver paths."
+        },
+        {
+          "title": "Check boot configuration",
+          "artifacts": [
+            "boot-config",
+            "system-hive"
+          ],
+          "description": "Boot configuration modifications, test signing enabled, early-launch drivers."
+        },
+        {
+          "title": "Scan for file system hiding",
+          "artifacts": [
+            "mft",
+            "usn-journal",
+            "macos-fsevents"
+          ],
+          "description": "Compare MFT entries against directory listings to find hidden files."
+        },
+        {
+          "title": "Analyze hook detection",
+          "artifacts": [
+            "sysmon-events",
+            "etw-traces"
+          ],
+          "description": "SSDT hooks, IDT hooks, IRP hooks, inline function patches in ntoskrnl or hal.dll."
+        },
+        {
+          "title": "Check for LD_PRELOAD/DYLD injection",
+          "artifacts": [
+            "linux-persistence",
+            "syslog",
+            "macos-plist"
+          ],
+          "description": "ld.so.preload entries, LD_PRELOAD env vars, DYLD_INSERT_LIBRARIES on macOS."
+        },
+        {
+          "title": "Run integrity checks",
+          "artifacts": [
+            "defender-logs",
+            "macos-mrt"
+          ],
+          "description": "Defender detections, MRT results, compare system binaries against known-good hashes."
+        }
+      ],
+      "mitre": [
+        "T1014",
+        "T1542",
+        "T1547.006",
+        "T1574.006"
+      ]
+    },
+    {
+      "id": "bec",
+      "name": "Business Email Compromise",
+      "icon": "📧",
+      "description": "Investigate BEC attacks: email account takeover, inbox rule manipulation, impersonation, and financial fraud via compromised business email.",
+      "steps": [
+        {
+          "title": "Identify account compromise",
+          "artifacts": [
+            "security-events",
+            "auth-log",
+            "browser-history"
+          ],
+          "description": "Unusual login locations/times, impossible travel, new device registrations."
+        },
+        {
+          "title": "Check email forwarding rules",
+          "artifacts": [
+            "browser-history",
+            "dns-cache"
+          ],
+          "description": "Auto-forwarding to external addresses, inbox rules hiding emails, delegated access."
+        },
+        {
+          "title": "Analyze impersonation activity",
+          "artifacts": [
+            "browser-history",
+            "dns-cache",
+            "srum"
+          ],
+          "description": "Emails sent impersonating executives, modified display names, reply-to changes."
+        },
+        {
+          "title": "Review financial requests",
+          "artifacts": [
+            "browser-history",
+            "windows-search"
+          ],
+          "description": "Wire transfer instructions, invoice modifications, payment redirection emails."
+        },
+        {
+          "title": "Check credential harvesting",
+          "artifacts": [
+            "credential-manager",
+            "browser-history",
+            "zone-identifier"
+          ],
+          "description": "Phishing pages visited, credentials stored, MFA bypass indicators."
+        },
+        {
+          "title": "Determine data exposure",
+          "artifacts": [
+            "browser-history",
+            "srum",
+            "activities-cache"
+          ],
+          "description": "What emails/attachments were accessed? Were contacts exported?"
+        }
+      ],
+      "mitre": [
+        "T1114",
+        "T1114.003",
+        "T1078",
+        "T1566"
+      ]
+    }
+  ],
+  "correlations": [
+    {
+      "name": "Execution Proof",
+      "description": "Corroborate program execution with multiple sources",
+      "artifacts": [
+        "prefetch",
+        "amcache",
+        "shimcache",
+        "userassist",
+        "bam-dam",
+        "srum"
+      ]
+    },
+    {
+      "name": "File Download",
+      "description": "Trace a file download from source to disk",
+      "artifacts": [
+        "browser-history",
+        "zone-identifier",
+        "macos-quarantine",
+        "dns-cache",
+        "usn-journal"
+      ]
+    },
+    {
+      "name": "Lateral Movement",
+      "description": "Track attacker movement between systems",
+      "artifacts": [
+        "security-events",
+        "auth-log",
+        "rdp-events",
+        "rdp-bitmap-cache",
+        "firewall-logs"
+      ]
+    },
+    {
+      "name": "Persistence",
+      "description": "Cross-reference persistence mechanisms",
+      "artifacts": [
+        "run-keys",
+        "scheduled-tasks",
+        "services",
+        "wmi-subscriptions",
+        "crontab",
+        "macos-plist"
+      ]
+    },
+    {
+      "name": "Data Staging & Exfil",
+      "description": "Track data collection and exfiltration",
+      "artifacts": [
+        "usn-journal",
+        "shellbags",
+        "usb-devices",
+        "srum",
+        "clipboard-history"
+      ]
+    },
+    {
+      "name": "User Activity Timeline",
+      "description": "Reconstruct what a user did",
+      "artifacts": [
+        "userassist",
+        "shellbags",
+        "jump-lists",
+        "lnk-files",
+        "activities-cache",
+        "bam-dam"
+      ]
+    },
+    {
+      "name": "Credential Access",
+      "description": "Detect credential theft activity",
+      "artifacts": [
+        "security-events",
+        "sysmon-events",
+        "sam-hive",
+        "credential-manager"
+      ]
+    },
+    {
+      "name": "Defense Evasion",
+      "description": "Identify attempts to hide tracks",
+      "artifacts": [
+        "security-events",
+        "defender-logs",
+        "etw-traces",
+        "applocker-logs",
+        "selinux-apparmor"
+      ]
+    }
+  ],
+  "guides": [
+    {
+      "id": "memory-analysis",
+      "name": "Memory Analysis",
+      "icon": "🧠",
+      "sections": [
+        {
+          "title": "Acquisition",
+          "content": "Acquire memory using tools like WinPmem, DumpIt, FTK Imager, or LiME (Linux). For virtual machines, suspend the VM and collect the .vmem file. Always acquire memory before shutting down - volatile data is lost on power off."
+        },
+        {
+          "title": "Process Analysis",
+          "content": "Use Volatility 3: vol -f memory.dmp windows.pslist (process list), windows.pstree (tree view), windows.cmdline (command lines). Look for: processes with no parent, unusual parent-child relationships (winword.exe > powershell.exe), processes running from temp directories."
+        },
+        {
+          "title": "Network Connections",
+          "content": "vol -f memory.dmp windows.netscan - lists active and recently closed connections. Cross-reference with process list to identify which processes had network activity. Look for connections to known-bad IPs or unusual ports."
+        },
+        {
+          "title": "Code Injection Detection",
+          "content": "vol -f memory.dmp windows.malfind - finds injected code in process memory (MZ headers in VADs without file backing). Also check: windows.hollowprocesses, windows.vadinfo for suspicious memory regions with PAGE_EXECUTE_READWRITE."
+        },
+        {
+          "title": "Key Artifacts",
+          "content": "Registry hives: vol windows.registry.hivelist. DLLs: vol windows.dlllist. Handles: vol windows.handles. Clipboard: vol windows.clipboard. Strings from suspicious processes: vol windows.strings --pid <pid>."
+        }
+      ]
+    },
+    {
+      "id": "timeline-forensics",
+      "name": "Timeline Analysis",
+      "icon": "⏰",
+      "sections": [
+        {
+          "title": "Super Timeline Creation",
+          "content": "Use Plaso (log2timeline) to create a super timeline from a forensic image: log2timeline.py timeline.plaso /path/to/image. Then filter with psort: psort.py -o l2tcsv timeline.plaso 'date > \"2024-01-01\" AND date < \"2024-01-31\"' > timeline.csv"
+        },
+        {
+          "title": "Key Sources",
+          "content": "NTFS timestamps ($MFT, $UsnJrnl, $LogFile), Windows Event Logs, Prefetch, Registry (last write timestamps), browser history, Shellbags, Jump Lists, LNK files. Linux: file timestamps, auth.log, syslog, bash_history."
+        },
+        {
+          "title": "Timestamp Analysis",
+          "content": "NTFS stores 4 timestamps per file: Created, Modified, Accessed, Entry Modified (MACE). Timestomping typically modifies Created/Modified but not Entry Modified ($MFT). Compare $SI timestamps vs $FN timestamps to detect timestomping."
+        },
+        {
+          "title": "Pivot Points",
+          "content": "Start from a known-bad indicator (IP, file hash, process name) and pivot outward in time. Build the timeline bidirectionally: what happened before (initial access) and after (lateral movement, persistence, exfiltration)."
+        },
+        {
+          "title": "Tools",
+          "content": "Plaso/log2timeline (super timeline), Timeline Explorer (Eric Zimmerman), AXIOM Timeline, Autopsy Timeline. For quick analysis: MFTECmd + Timeline Explorer, or fls + mactime from Sleuth Kit."
+        }
+      ]
+    },
+    {
+      "id": "disk-imaging",
+      "name": "Disk Imaging & Acquisition",
+      "icon": "💾",
+      "sections": [
+        {
+          "title": "Imaging Principles",
+          "content": "Always use write blockers. Create a forensic image (bit-for-bit copy), not a logical copy. Calculate hashes before and after imaging (MD5 + SHA256). Document chain of custody. Never work on the original evidence."
+        },
+        {
+          "title": "Windows Imaging",
+          "content": "FTK Imager (GUI, free): File > Create Disk Image > Physical Drive. Supports E01 (EnCase), AFF4, raw/dd. Arsenal Image Mounter can mount forensic images as read-only volumes. Use KAPE for targeted triage collection."
+        },
+        {
+          "title": "Linux Imaging",
+          "content": "dd: dd if=/dev/sda of=/path/to/image.dd bs=4M status=progress. dc3dd: adds hashing and logging. ewfacquire: creates E01 format. Always image the block device (/dev/sda), not a partition. Use lsblk to verify target."
+        },
+        {
+          "title": "Memory Acquisition",
+          "content": "Windows: WinPmem, DumpIt, Belkasoft RAM Capturer. Linux: LiME (Loadable Kernel Module). macOS: osxpmem. VMs: suspend and collect .vmem/.vmss (VMware) or .sav (Hyper-V)."
+        },
+        {
+          "title": "Remote & Cloud",
+          "content": "KAPE for remote triage via network share. Velociraptor for enterprise-scale collection. Cloud: AWS EBS snapshots, Azure disk snapshots, GCP disk clone. Container forensics: docker export, ctr snapshot."
+        }
+      ]
+    },
+    {
+      "id": "log-analysis",
+      "name": "Log Analysis Techniques",
+      "icon": "📊",
+      "sections": [
+        {
+          "title": "Windows Event Log Analysis",
+          "content": "Key logs: Security.evtx (4624/4625 logon, 4688 process creation, 4720 account created), System.evtx (7045 service install), PowerShell/Operational (4104 script blocks). Tools: EvtxExplorer, Hayabusa, Chainsaw, DeepBlueCLI."
+        },
+        {
+          "title": "Linux Log Analysis",
+          "content": "auth.log: SSH logins, sudo usage, su commands. syslog/messages: service events, kernel messages. audit.log: syscall tracing, file access. Use: journalctl for systemd, ausearch/aureport for auditd, grep/awk for text parsing."
+        },
+        {
+          "title": "Log Correlation",
+          "content": "Correlate across sources: Event 4624 (logon) + Event 4688 (process) + Sysmon Event 1 (create) gives: who logged in, what they ran, and what it did. Use timestamp alignment and account name as correlation keys."
+        },
+        {
+          "title": "Sigma Rules",
+          "content": "Sigma provides vendor-agnostic detection rules for log analysis. Convert to SIEM queries with sigmac. Hayabusa and Chainsaw apply Sigma rules directly against EVTX files for offline analysis."
+        },
+        {
+          "title": "Anti-Forensics Detection",
+          "content": "Check for: Event 1102 (audit log cleared), time gaps in logs, missing expected log entries, service stop events for logging services, Sysmon uninstall. Compare log sizes against expected retention."
+        }
       ]
     }
   ]
