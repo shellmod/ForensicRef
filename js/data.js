@@ -18,7 +18,7 @@ const ARTIFACTS = [
       "Volume information and serial numbers"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target Prefetch",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target Prefetch",
       powershell: "Copy-Item 'C:\\Windows\\Prefetch\\*.pf' -Destination .\\collected\\",
       cmd: "copy C:\\Windows\\Prefetch\\*.pf .\\collected\\"
     },
@@ -50,7 +50,7 @@ const ARTIFACTS = [
       "Associated program install information"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target Amcache",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target Amcache",
       powershell: "reg save HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppCompatFlags\\Amcache .\\Amcache.hve",
       cmd: "copy C:\\Windows\\AppCompat\\Programs\\Amcache.hve .\\collected\\"
     },
@@ -81,7 +81,7 @@ const ARTIFACTS = [
       "Cache entry position (insertion order)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHives",
       powershell: "reg save HKLM\\SYSTEM .\\SYSTEM.hve",
       cmd: "reg save HKLM\\SYSTEM .\\SYSTEM.hve"
     },
@@ -111,7 +111,7 @@ const ARTIFACTS = [
       "Associated shortcut/link file"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHivesUser",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHivesUser",
       powershell: "reg save HKU\\<SID>\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist .\\UserAssist.hve",
       cmd: "reg export HKU\\<SID>\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist .\\UserAssist.reg"
     },
@@ -141,7 +141,7 @@ const ARTIFACTS = [
       "Associated user SID"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHives",
       powershell: "reg save HKLM\\SYSTEM .\\SYSTEM.hve",
       cmd: "reg save HKLM\\SYSTEM .\\SYSTEM.hve"
     },
@@ -170,7 +170,7 @@ const ARTIFACTS = [
       "Timestamps of resource usage (hourly buckets)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target SRUM",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target SRUM",
       powershell: "esentutl.exe /y C:\\Windows\\System32\\sru\\SRUDB.dat /d .\\SRUDB.dat",
       cmd: "esentutl.exe /y C:\\Windows\\System32\\sru\\SRUDB.dat /d .\\SRUDB.dat"
     },
@@ -204,7 +204,7 @@ const ARTIFACTS = [
       "Resident file data (< ~700 bytes)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target MFT",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target '$MFT'",
       powershell: "[Requires raw disk access - use FTK Imager or KAPE]",
       cmd: "icat \\\\.\\C: 0 > .\\$MFT"
     },
@@ -237,7 +237,7 @@ const ARTIFACTS = [
       "File attributes at time of change"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target UsnJrnl",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target '$J'",
       powershell: "fsutil usn readjournal C: csv > .\\usn_journal.csv",
       cmd: "fsutil usn readjournal C: csv > .\\usn_journal.csv"
     },
@@ -269,7 +269,7 @@ const ARTIFACTS = [
       "User SID who deleted the file"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RecycleBin",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target '$Recycle.Bin'",
       powershell: "Get-ChildItem 'C:\\$Recycle.Bin' -Recurse -Force",
       cmd: "dir /a /s C:\\$Recycle.Bin"
     },
@@ -304,7 +304,7 @@ const ARTIFACTS = [
       "Last written timestamps on keys"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHivesUser",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHivesUser",
       powershell: "Copy-Item 'C:\\Users\\*\\NTUSER.DAT' -Destination .\\collected\\",
       cmd: "reg save HKU\\<SID> .\\NTUSER_<user>.hve"
     },
@@ -337,7 +337,7 @@ const ARTIFACTS = [
       "Login count and failed login count"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHives",
       powershell: "reg save HKLM\\SAM .\\SAM.hve",
       cmd: "reg save HKLM\\SAM .\\SAM.hve"
     },
@@ -371,7 +371,7 @@ const ARTIFACTS = [
       "BAM/DAM execution data"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHives",
       powershell: "reg save HKLM\\SYSTEM .\\SYSTEM.hve",
       cmd: "reg save HKLM\\SYSTEM .\\SYSTEM.hve"
     },
@@ -404,7 +404,7 @@ const ARTIFACTS = [
       "RDP configuration and history"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHives",
       powershell: "reg save HKLM\\SOFTWARE .\\SOFTWARE.hve",
       cmd: "reg save HKLM\\SOFTWARE .\\SOFTWARE.hve"
     },
@@ -439,7 +439,7 @@ const ARTIFACTS = [
       "4697 - Service installed"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target EventLogs",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target EventLogs",
       powershell: "Copy-Item 'C:\\Windows\\System32\\winevt\\Logs\\Security.evtx' .\\collected\\",
       cmd: "wevtutil epl Security .\\Security.evtx"
     },
@@ -472,7 +472,7 @@ const ARTIFACTS = [
       "41 - Unexpected shutdown (kernel power)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target EventLogs",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target EventLogs",
       powershell: "Copy-Item 'C:\\Windows\\System32\\winevt\\Logs\\System.evtx' .\\collected\\",
       cmd: "wevtutil epl System .\\System.evtx"
     },
@@ -504,7 +504,7 @@ const ARTIFACTS = [
       "Command line parameters and arguments"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target EventLogs",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target EventLogs",
       powershell: "Copy-Item 'C:\\Windows\\System32\\winevt\\Logs\\*PowerShell*' .\\collected\\",
       cmd: "wevtutil epl Microsoft-Windows-PowerShell/Operational .\\PowerShell_Operational.evtx"
     },
@@ -538,7 +538,7 @@ const ARTIFACTS = [
       "Event 22 - DNS query"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target EventLogs",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target EventLogs",
       powershell: "Copy-Item 'C:\\Windows\\System32\\winevt\\Logs\\*Sysmon*' .\\collected\\",
       cmd: "wevtutil epl Microsoft-Windows-Sysmon/Operational .\\Sysmon.evtx"
     },
@@ -570,7 +570,7 @@ const ARTIFACTS = [
       "Task name, action, trigger, and user context"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target EventLogs",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target EventLogs",
       powershell: "Copy-Item 'C:\\Windows\\System32\\winevt\\Logs\\*TaskScheduler*' .\\collected\\",
       cmd: "wevtutil epl Microsoft-Windows-TaskScheduler/Operational .\\TaskScheduler.evtx"
     },
@@ -604,7 +604,7 @@ const ARTIFACTS = [
       "131 - Connection attempts (source IP)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target EventLogs",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target EventLogs",
       powershell: "Copy-Item 'C:\\Windows\\System32\\winevt\\Logs\\*TerminalServices*' .\\collected\\",
       cmd: "wevtutil epl Microsoft-Windows-TerminalServices-LocalSessionManager/Operational .\\RDP_Local.evtx"
     },
@@ -639,7 +639,7 @@ const ARTIFACTS = [
       "DNS suffix"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHives",
       powershell: "reg save HKLM\\SOFTWARE .\\SOFTWARE.hve",
       cmd: "reg save HKLM\\SOFTWARE .\\SOFTWARE.hve"
     },
@@ -671,7 +671,7 @@ const ARTIFACTS = [
       "Packet size and TCP flags"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target FirewallLogs",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target WindowsFirewall",
       powershell: "Copy-Item 'C:\\Windows\\System32\\LogFiles\\Firewall\\pfirewall.log' .\\collected\\",
       cmd: "copy C:\\Windows\\System32\\LogFiles\\Firewall\\pfirewall.log .\\collected\\"
     },
@@ -736,7 +736,7 @@ const ARTIFACTS = [
       "Deleted folder paths (persists after deletion)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHivesUser",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHivesUser",
       powershell: "Copy-Item 'C:\\Users\\*\\AppData\\Local\\Microsoft\\Windows\\UsrClass.dat' .\\collected\\",
       cmd: "reg save HKU\\<SID>_Classes .\\UsrClass.hve"
     },
@@ -768,7 +768,7 @@ const ARTIFACTS = [
       "Pinned items (user-intentional access)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target JumpLists",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target JumpLists",
       powershell: "Copy-Item 'C:\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Recent\\AutomaticDestinations\\*' .\\collected\\",
       cmd: "copy \"C:\\Users\\%USERNAME%\\AppData\\Roaming\\Microsoft\\Windows\\Recent\\AutomaticDestinations\\*\" .\\collected\\"
     },
@@ -800,7 +800,7 @@ const ARTIFACTS = [
       "Machine identifier (NetBIOS name or MAC address)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target LnkFiles",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target LnkFiles",
       powershell: "Get-ChildItem 'C:\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Recent\\*.lnk' -Force",
       cmd: "dir /a C:\\Users\\%USERNAME%\\AppData\\Roaming\\Microsoft\\Windows\\Recent\\*.lnk"
     },
@@ -837,7 +837,7 @@ const ARTIFACTS = [
       "User who mounted the device (MountPoints2)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target USBDevices",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target USBDevicesLogs",
       powershell: "reg save HKLM\\SYSTEM .\\SYSTEM.hve; Copy-Item 'C:\\Windows\\inf\\setupapi.dev.log' .\\collected\\",
       cmd: "reg save HKLM\\SYSTEM .\\SYSTEM.hve"
     },
@@ -872,7 +872,7 @@ const ARTIFACTS = [
       "Form autofill data"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target ChromeHistory,EdgeHistory,FirefoxHistory",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target Chrome,Edge,Firefox",
       powershell: "Copy-Item 'C:\\Users\\*\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\History' .\\collected\\",
       cmd: "copy \"C:\\Users\\%USERNAME%\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\History\" .\\collected\\"
     },
@@ -908,7 +908,7 @@ const ARTIFACTS = [
       "Registry key last write timestamp"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHives",
       powershell: "Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run'",
       cmd: "reg query HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
     },
@@ -942,7 +942,7 @@ const ARTIFACTS = [
       "Task XML file modification timestamps"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target ScheduledTasks",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target ScheduledTasks",
       powershell: "Get-ScheduledTask | Export-Csv .\\tasks.csv; Copy-Item 'C:\\Windows\\System32\\Tasks\\*' .\\collected\\ -Recurse",
       cmd: "schtasks /query /fo CSV /v > .\\tasks.csv"
     },
@@ -974,7 +974,7 @@ const ARTIFACTS = [
       "Registry key last write timestamp"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHives",
       powershell: "Get-Service | Select-Object Name,DisplayName,Status,StartType | Export-Csv .\\services.csv",
       cmd: "sc query type= all state= all > .\\services.txt"
     },
@@ -1005,7 +1005,7 @@ const ARTIFACTS = [
       "WMI repository modification timestamps"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target WMI",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target WMI",
       powershell: "Get-WMIObject -Namespace root\\subscription -Class __EventFilter; Get-WMIObject -Namespace root\\subscription -Class __EventConsumer; Get-WMIObject -Namespace root\\subscription -Class __FilterToConsumerBinding",
       cmd: "wmic /namespace:\\\\root\\subscription path __EventFilter get /format:list"
     },
@@ -1036,7 +1036,7 @@ const ARTIFACTS = [
       "Script contents"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target StartupFolders",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target StartupFolders",
       powershell: "Get-ChildItem 'C:\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup' -Force",
       cmd: "dir \"C:\\Users\\%USERNAME%\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\""
     },
@@ -1068,7 +1068,7 @@ const ARTIFACTS = [
       "Bytes transferred"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target BITS",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target BITS",
       powershell: "Get-BitsTransfer -AllUsers | Format-List *",
       cmd: "bitsadmin /list /allusers /verbose"
     },
@@ -1100,7 +1100,7 @@ const ARTIFACTS = [
       "Registry key last write timestamp"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHives",
       powershell: "Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Windows' | Select AppInit_DLLs, LoadAppInit_DLLs",
       cmd: "reg query \"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Windows\" /v AppInit_DLLs"
     },
@@ -1133,7 +1133,7 @@ const ARTIFACTS = [
       "Known hijacked CLSIDs (MMC, Explorer, TaskScheduler)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHivesUser",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHivesUser",
       powershell: "Get-ChildItem 'HKCU:\\Software\\Classes\\CLSID' -ErrorAction SilentlyContinue | ForEach { Get-ItemProperty \"$($_.PSPath)\\InprocServer32\" -ErrorAction SilentlyContinue }",
       cmd: "reg query HKCU\\Software\\Classes\\CLSID /s /f InprocServer32"
     },
@@ -1165,7 +1165,7 @@ const ARTIFACTS = [
       "Registry key last write timestamp"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHives",
       powershell: "Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options' | ForEach { Get-ItemProperty $_.PSPath -Name Debugger -ErrorAction SilentlyContinue }",
       cmd: "reg query \"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\" /s /v Debugger"
     },
@@ -1198,7 +1198,7 @@ const ARTIFACTS = [
       "Unsigned DLLs in spool directories"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RegistryHives",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RegistryHives",
       powershell: "Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print\\Monitors' | ForEach { Get-ItemProperty $_.PSPath }",
       cmd: "reg query HKLM\\SYSTEM\\CurrentControlSet\\Control\\Print\\Monitors /s"
     },
@@ -1232,7 +1232,7 @@ const ARTIFACTS = [
       "Chronological ordering of all MFT operations"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target LogFile",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target '$LogFile'",
       powershell: "[Requires raw disk access - use FTK Imager or KAPE]",
       cmd: "icat \\\\.\\C: 2 > .\\$LogFile"
     },
@@ -1262,7 +1262,7 @@ const ARTIFACTS = [
       "AppZoneId - application that downloaded the file"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target ZoneIdentifier",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target 'Zone.Identifier'",
       powershell: "Get-Item 'C:\\Users\\*\\Downloads\\*' | ForEach { Get-Content $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue }",
       cmd: "dir /r C:\\Users\\%USERNAME%\\Downloads\\"
     },
@@ -1293,7 +1293,7 @@ const ARTIFACTS = [
       "Evidence that specific images/documents were on disk"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target Thumbcache",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target ThumbCache",
       powershell: "Copy-Item 'C:\\Users\\*\\AppData\\Local\\Microsoft\\Windows\\Explorer\\thumbcache_*.db' .\\collected\\",
       cmd: "copy \"C:\\Users\\%USERNAME%\\AppData\\Local\\Microsoft\\Windows\\Explorer\\thumbcache_*.db\" .\\collected\\"
     },
@@ -1324,7 +1324,7 @@ const ARTIFACTS = [
       "OneNote and other application data"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target WindowsSearchIndex",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target 'Windows.edb'",
       powershell: "esentutl.exe /y 'C:\\ProgramData\\Microsoft\\Search\\Data\\Applications\\Windows\\Windows.edb' /d .\\Windows.edb",
       cmd: "esentutl.exe /y \"C:\\ProgramData\\Microsoft\\Search\\Data\\Applications\\Windows\\Windows.edb\" /d .\\Windows.edb"
     },
@@ -1358,7 +1358,7 @@ const ARTIFACTS = [
       "Custom boot entries (potential bootkits)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target BCD",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target BootConfiguration",
       powershell: "bcdedit /enum all > .\\bcd_config.txt; Copy-Item 'C:\\Boot\\BCD' .\\collected\\",
       cmd: "bcdedit /enum all > .\\bcd_config.txt"
     },
@@ -1392,7 +1392,7 @@ const ARTIFACTS = [
       "Policy evaluation and compliance status"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target SCCM",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target SCCM",
       powershell: "Copy-Item 'C:\\Windows\\CCM\\Logs\\*' -Destination .\\collected\\ -Recurse",
       cmd: "xcopy C:\\Windows\\CCM\\Logs .\\collected\\CCMLogs /s /e"
     },
@@ -1425,7 +1425,7 @@ const ARTIFACTS = [
       "Repository modification timestamps"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target WMI",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target WMI",
       powershell: "Copy-Item 'C:\\Windows\\System32\\wbem\\Repository\\*' -Destination .\\collected\\WMI\\",
       cmd: "xcopy C:\\Windows\\System32\\wbem\\Repository .\\collected\\WMI /s /e"
     },
@@ -1855,7 +1855,7 @@ const ARTIFACTS = [
       "Evidence of remote system interaction"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target RemoteDesktopCache",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target RDPCache",
       powershell: "Copy-Item 'C:\\Users\\*\\AppData\\Local\\Microsoft\\Terminal Server Client\\Cache\\*' -Destination .\\collected\\",
       cmd: "xcopy \"%USERPROFILE%\\AppData\\Local\\Microsoft\\Terminal Server Client\\Cache\" .\\collected\\ /s"
     },
@@ -1887,7 +1887,7 @@ const ARTIFACTS = [
       "Application display text and descriptions"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target ActivitiesCache",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target ActivitiesCache",
       powershell: "Copy-Item 'C:\\Users\\*\\AppData\\Local\\ConnectedDevicesPlatform\\*\\ActivitiesCache.db' -Destination .\\collected\\",
       cmd: "for /d %u in (C:\\Users\\*) do xcopy \"%u\\AppData\\Local\\ConnectedDevicesPlatform\\*\\ActivitiesCache.db\" .\\collected\\ /s"
     },
@@ -1919,7 +1919,7 @@ const ARTIFACTS = [
       "Pinned clipboard items"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target ClipboardHistory",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target CloudStorage_All",
       powershell: "Get-Clipboard -Format Text; Copy-Item 'C:\\Users\\*\\AppData\\Local\\Microsoft\\Windows\\Clipboard\\*' -Destination .\\collected\\ -Recurse",
       cmd: "xcopy \"%USERPROFILE%\\AppData\\Local\\Microsoft\\Windows\\Clipboard\" .\\collected\\Clipboard /s /e"
     },
@@ -1955,7 +1955,7 @@ const ARTIFACTS = [
       "Definition update history"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target WindowsDefender",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target WindowsDefender",
       powershell: "Get-MpThreatDetection | Format-List *; Copy-Item 'C:\\ProgramData\\Microsoft\\Windows Defender\\Support\\MPLog-*' -Destination .\\collected\\",
       cmd: "wevtutil epl \"Microsoft-Windows-Windows Defender/Operational\" .\\collected\\Defender.evtx"
     },
@@ -1989,7 +1989,7 @@ const ARTIFACTS = [
       "Decoded versions of encoded commands"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target PowerShellTranscripts",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target PowerShellTranscripts",
       powershell: "Get-ChildItem 'C:\\Users\\*\\Documents\\PowerShell_transcript*' -Recurse | Copy-Item -Destination .\\collected\\",
       cmd: "dir /s /b C:\\Users\\*\\Documents\\PowerShell_transcript*.txt > .\\collected\\transcript_list.txt"
     },
@@ -2024,7 +2024,7 @@ const ARTIFACTS = [
       "Logon/startup script execution via GPO"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target GroupPolicy",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target GroupPolicy",
       powershell: "gpresult /H .\\collected\\gpresult.html; Copy-Item 'C:\\Windows\\System32\\GroupPolicy\\*' -Destination .\\collected\\GP\\ -Recurse",
       cmd: "gpresult /H .\\collected\\gpresult.html && wevtutil epl \"Microsoft-Windows-GroupPolicy/Operational\" .\\collected\\GroupPolicy.evtx"
     },
@@ -2060,7 +2060,7 @@ const ARTIFACTS = [
       "Domain backup key usage (domain-wide decryption)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target DPAPI",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target DPAPI",
       powershell: "cmdkey /list; Copy-Item 'C:\\Users\\*\\AppData\\*\\Microsoft\\Credentials\\*' -Destination .\\collected\\ -Recurse",
       cmd: "cmdkey /list > .\\collected\\credentials.txt && dir /s C:\\Users\\*\\AppData\\*\\Microsoft\\Credentials\\"
     },
@@ -2094,7 +2094,7 @@ const ARTIFACTS = [
       "Pre-attack system configuration"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target VSS",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target VSS",
       powershell: "vssadmin list shadows; (Get-WmiObject Win32_ShadowCopy).DeviceObject | ForEach { cmd /c mklink /d C:\\VSS_$([guid]::NewGuid().ToString().Substring(0,8)) $_ }",
       cmd: "vssadmin list shadows"
     },
@@ -2128,7 +2128,7 @@ const ARTIFACTS = [
       "Full RAM snapshot (hibernation file)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target Pagefile",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target Pagefile",
       powershell: "[Requires raw disk access - use FTK Imager]",
       cmd: "[Locked during runtime - acquire from forensic image or FTK Imager]"
     },
@@ -2345,7 +2345,7 @@ const ARTIFACTS = [
       "Crash timestamp and frequency"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target WER",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target WER",
       powershell: "Copy-Item 'C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportArchive\\*' -Destination .\\collected\\WER\\ -Recurse",
       cmd: "xcopy C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportArchive .\\collected\\WER /s /e"
     },
@@ -2379,7 +2379,7 @@ const ARTIFACTS = [
       "AMSI events (script content)"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target ETW",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target ETW",
       powershell: "Copy-Item 'C:\\Windows\\System32\\LogFiles\\WMI\\*.etl' -Destination .\\collected\\ETW\\",
       cmd: "xcopy C:\\Windows\\System32\\LogFiles\\WMI\\*.etl .\\collected\\ETW\\"
     },
@@ -2412,7 +2412,7 @@ const ARTIFACTS = [
       "Policy audit and enforcement mode"
     ],
     collection: {
-      kape: "kape --tsource C: --tdest .\\output --target AppLocker",
+      kape: ".\\kape.exe --tsource C: --tdest .\\output --target AppLocker",
       powershell: "Get-WinEvent -LogName 'Microsoft-Windows-AppLocker/EXE and DLL' -MaxEvents 100 | Format-List *",
       cmd: "wevtutil epl \"Microsoft-Windows-AppLocker/EXE and DLL\" .\\collected\\AppLocker_ExeDll.evtx"
     },
