@@ -612,7 +612,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ===================== DETAIL VIEW =====================
 
   function showDetail(a) {
-    const collKeys = Object.keys(a.collection).filter(k => a.collection[k] && a.collection[k] !== "N/A");
+    const collKeys = Object.keys(a.collection).filter(k => a.collection[k] && !a.collection[k].startsWith("N/A"));
     const platform = getPlatformForCategory(a.category);
     const platLabel = platform ? `<span class="detail-platform-tag">${platform.icon} ${platform.name}</span>` : "";
     const bm = isBookmarked(a.id);
